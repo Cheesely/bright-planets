@@ -205,6 +205,7 @@ async function check({ dry }) {
     });
   }
   console.log(`done, ${sent} alert(s) sent`);
+  return sent;
 }
 
 // Each alerted event gets a bulb on the patio string while it is up: from the start of its clear
@@ -243,7 +244,7 @@ async function stopRequests() {
 // notice it ends the show for the night. Changing the lights by hand ends it for the night too, and
 // nothing is put back over the change. Never sends an alert.
 const OPEN = ['planned', 'active', 'playing'];
-async function lightsTick() {
+async function lightsTick({ quiet = false } = {}) {
   const state = loadState();
   const now = new Date(process.env.CHECK_NOW || Date.now()).getTime();
   const d = state.display || { on: false };
@@ -260,7 +261,11 @@ async function lightsTick() {
       state.glowOff = String(d.id).replace(/^night-/, '');
       console.log('lights: show stopped for the night from the notice');
     }
-    for (const sh of open()) if (stops.has(sh.id) || (sh.group && stops.has(sh.group))) { sh.status = 'stopped'; console.log(`lights: ${sh.event} stopped from its alert`); }
+    for (const sh of open()) if (stops.has(sh.id) || (sh.group && stops.has(sh.group))) {
+      sh.status = 'stopped';
+      if (sh.group && stops.has(sh.group)) state.glowOff = sh.group.split('|')[0]; // Stop on an alert also ends the night-blue glow
+      console.log(`lights: ${sh.event} stopped from its alert`);
+    }
   }
 
   // Changed by hand: the show ends for the night and the lights stay as they are.
@@ -292,7 +297,7 @@ async function lightsTick() {
   const win = darkWindow(new Date(now));
   const night = nightKey(win);
   let glow = false;
-  if (!up.length && now >= win.start.getTime() && now < win.end.getTime() && state.glowOff !== night) {
+  if (LIGHTS_ON && !up.length && now >= win.start.getTime() && now < win.end.getTime() && state.glowOff !== night) {
     const cloud = await fetchCloudCover().catch((e) => { console.warn(`cloud forecast unavailable: ${e.message}`); return () => null; });
     const c = cloud(new Date(now));
     glow = c !== null && c < CLOUD_MAX;
@@ -332,6 +337,7 @@ async function lightsTick() {
         const id = `night-${night}`;
         state.display = { on: true, id, wasOn, mode, map, snapshot: await lights.snapshot().catch(() => null) };
         console.log(`lights: on for ${up.length ? up.map((sh) => sh.event).join(', ') : 'a clear sky'}${sceneId ? ` (scene "${withScene.scene}")` : ''}`);
+        if (state.noticed !== night && quiet) state.noticed = night; // the alert just sent has its own Stop lights
         if (state.noticed !== night) {
           state.noticed = night;
           await send({
@@ -466,6 +472,10 @@ async function stopSelfTest() {
   if (!ok) process.exitCode = 1;
 }
 
-const run = { 'light-test': lightTest, 'govee-check': goveeCheck, 'stop-selftest': stopSelfTest, lights: lightsTick, say: () => send({ title: 'TEST', message: process.env.SAY_TEXT || 'test' }), one: () => one(process.argv[3] || 'venus'), check: () => check({ dry: false }), 'dry-run': () => check({ dry: true }), 'test-alerts': testAlerts }[CMD];
+const run = { 'light-test': lightTest, 'govee-check': goveeCheck, 'stop-selftest': stopSelfTest, lights: lightsTick, say: () => send({ title: 'TEST', message: process.env.SAY_TEXT || 'test' }), one: () => one(process.argv[3] || 'venus'), check: async () => {
+  // The check turns the lights on itself, so they don't wait for the separate light schedule.
+  const sent = await check({ dry: false });
+  if (LIGHTS_ON) await lightsTick({ quiet: sent > 0 });
+}, 'dry-run': () => check({ dry: true }), 'test-alerts': testAlerts }[CMD];
 if (!run) { console.error(`unknown command ${CMD}`); process.exit(2); }
 run().catch((e) => { console.error(e); process.exit(1); });
