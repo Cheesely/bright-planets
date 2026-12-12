@@ -27,7 +27,7 @@ const SERVER = process.env.NTFY_SERVER || 'https://ntfy.sh';
 const STATE_FILE = process.env.STATE_FILE || path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'state', 'sent.json');
 const LIGHTS_ON = (process.env.LIGHTS || 'on') !== 'off';
 const SHOW_LEAD_MIN = 20; // patio lights aim to start this long before the best time
-const LOOKAHEAD_H = 9; // alert when a clear viewing hour starts within this many hours (checks run every 6)
+const LOOKAHEAD_H = 9; // solar eclipse: alert when the clear peak is within this many hours
 
 
 // The "Stop lights" button posts the show's id to this second ntfy topic, and the light check reads
@@ -124,33 +124,84 @@ async function gather(now) {
   return { win, night, cloud, kp, events };
 }
 
+// The hourly check sends at most one alert per part of the night: one for the evening and night,
+// one for the morning (4 AM until it gets light). It goes out on the first check where something is
+// at least 10 degrees up in a dark, clear sky, names what is up and what comes up later in that part,
+// and plans its patio light show. Later checks in the same part stay quiet, even if it stays clear.
+const MORNING_FROM = 4; // local hour the morning part starts
+const partOf = (t) => {
+  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: SITE.tz, hour: 'numeric', hourCycle: 'h23' }).format(t));
+  return h >= MORNING_FROM && h < 12 ? 'morning' : 'night';
+};
+const listNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+
+function upLine(r) {
+  const { best } = r;
+  let where;
+  if (r.lookAnywhere) where = 'look anywhere overhead';
+  else if (r.lookNorth) where = 'look low to the north';
+  else where = `look ${heightWords(best.alt)} in the ${compass(best.az)}`;
+  return `${r.name}: ${where}, clear until about ${localTime(r.window[1])}.`;
+}
+
 async function check({ dry }) {
-  const now = new Date();
+  const now = new Date(process.env.CHECK_NOW || Date.now());
   const { win, night, cloud, events } = await gather(now);
-  console.log(`night ${night}: dark ${win.start.toISOString()} to ${win.end.toISOString()}, ${events.length} candidate event(s)`);
+  const part = partOf(now);
+  const alertKey = `${night}|${part}`;
+  console.log(`night ${night}, ${part}: dark ${win.start.toISOString()} to ${win.end.toISOString()}, ${events.length} candidate event(s)`);
   const state = loadState();
   const label = dry ? 'TEST (dry run): ' : LIVE ? '' : 'TEST: ';
   const lines = [];
   let sent = 0;
-  for (const ev of events) {
+
+  // A solar eclipse is a daytime event: its own alert, once, when the peak is clear within the lookahead.
+  for (const ev of events.filter((e) => e.kind === 'eclipse' && e.id === 'solar-eclipse')) {
     const r = withClouds(ev, cloud, now, dry ? null : LOOKAHEAD_H);
-    const cc = r.rows.map((s) => s.cloud).filter((c) => c !== null);
-    const minCloud = cc.length ? Math.min(...cc) : null;
-    console.log(`  ${ev.key}: ${r.clear ? 'clear' : r.later ? 'clear later' : 'cloudy'} (min cloud ${minCloud ?? 'n/a'}%)`);
-    if (!r.clear) { lines.push(`${ev.name}: ${r.later ? 'clear later, will check again' : `too cloudy (best ${minCloud ?? '?'}%)`}`); continue; }
-    if (!dry && state.sent[ev.key]) { lines.push(`${ev.name}: already alerted`); continue; }
-    const show = !dry && LIGHTS_ON ? planShow(state, ev, r.best.t, r.window) : null;
-    await send({ ...format(r, { label }), actions: show ? stopButton(show.id) : undefined });
+    if (!r.clear) { lines.push(`${ev.name}: ${r.later ? 'clear later' : 'too cloudy'}`); continue; }
+    if (!dry && state.sent[ev.key]) continue;
+    await send(format(r, { label }));
     sent++;
-    lines.push(`${ev.name}: alert sent`);
     if (!dry) state.sent[ev.key] = now.toISOString();
   }
+
+  // Night-sky events, limited to the part of the night we are in.
+  const upNow = [], later = [];
+  for (const ev of events.filter((e) => !(e.kind === 'eclipse' && e.id === 'solar-eclipse'))) {
+    const samples = ev.samples.filter((x) => partOf(x.t) === part);
+    if (!samples.length) continue;
+    const r = withClouds({ ...ev, samples }, cloud, now, null);
+    const clearNow = r.rows.some((x) => Math.abs(x.t.getTime() - now.getTime()) <= 30 * 60e3 && x.cloud !== null && x.cloud < CLOUD_MAX);
+    console.log(`  ${ev.key} (${part}): ${clearNow ? 'up and clear now' : r.clear ? 'clear later' : 'cloudy or not up'}`);
+    if (clearNow) {
+      const nowRow = r.rows.find((x) => Math.abs(x.t.getTime() - now.getTime()) <= 30 * 60e3);
+      upNow.push(withClouds({ ...ev, samples, bestBy: 'first' }, cloud, nowRow.t, null));
+    } else if (r.clear) later.push(r);
+    lines.push(`${ev.name}: ${clearNow ? 'up and clear now' : r.clear ? `clear from ${localTime(r.window[0])}` : 'cloudy or not up'}`);
+  }
+
+  for (const r of [...upNow, ...later]) if (r.window[1] > win.end) r.window = [r.window[0], win.end];
+  if (upNow.length && (dry || !state.sent[alertKey])) {
+    const names = upNow.map((r) => r.name);
+    const title = `${label}${listNames(names)} ${names.length > 1 ? 'are' : 'is'} up and the sky is clear`;
+    const msg = upNow.map(upLine);
+    if (later.length) msg.push(`Later: ${later.map((r) => `${r.name} from ${localTime(r.window[0])}`).join(', ')}.`);
+    for (const r of [...upNow, ...later]) if (r.kind !== 'planet' && r.note) msg.push(r.note);
+    let shows = [];
+    if (!dry && LIGHTS_ON) shows = [...upNow, ...later].map((r) => planShow(state, r, r.best.t, r.window, alertKey)).filter(Boolean);
+    await send({ title, message: msg.join(' '), actions: shows.length ? stopButton(alertKey) : undefined });
+    sent++;
+    if (!dry) state.sent[alertKey] = now.toISOString();
+  } else if (upNow.length) {
+    console.log(`  already alerted for the ${part}`);
+  }
+
   if (!dry) saveState(state);
   if (dry) {
     await send({
       title: 'TEST (dry run): summary',
-      message: `Checked ${localDay(win.start)}, dark from ${localTime(win.start)} to ${localTime(win.end)}. ` +
-        (lines.length ? lines.join('. ') + '.' : 'Nothing worth an alert tonight.') + ` Cloud limit ${CLOUD_MAX}%.`,
+      message: `Checked the ${part} of ${localDay(win.start)}, dark from ${localTime(win.start)} to ${localTime(win.end)}. ` +
+        (lines.length ? lines.join('. ') + '.' : 'Nothing worth an alert.') + ` Cloud limit ${CLOUD_MAX}%.`,
     });
   }
   console.log(`done, ${sent} alert(s) sent`);
@@ -160,14 +211,15 @@ async function check({ dry }) {
 // viewing window to the end (it sets, the sky gets light, or clouds are forecast to come back).
 // Events with no colour in src/colors.mjs get no bulb.
 const lookOf = (ev) => (COLORS.EVENTS[ev.id] ? ev.id : COLORS.EVENTS[ev.kind] ? ev.kind : null);
-function planShow(state, ev, best, window) {
+function planShow(state, ev, best, window, group) {
   const look = lookOf(ev);
   if (!look) return null;
-  const same = state.shows.find((sh) => sh.id === ev.key);
+  const id = group ? `${group}|${ev.id}` : ev.key;
+  const same = state.shows.find((sh) => sh.id === id);
   if (same) return same;
   const start = window ? window[0] : new Date(best.getTime() - SHOW_LEAD_MIN * 60e3);
   const until = new Date(Math.max(best.getTime() + 30 * 60e3, window ? window[1].getTime() : 0));
-  const show = { id: ev.key, event: ev.name, look, start: start.toISOString(), best: best.toISOString(), until: until.toISOString(), status: 'planned' };
+  const show = { id, ...(group ? { group } : {}), event: ev.name, look, start: start.toISOString(), best: best.toISOString(), until: until.toISOString(), status: 'planned' };
   state.shows.push(show);
   console.log(`  lights planned for ${ev.name}: bulb ${COLORS.EVENTS[look].bulb} from ${localTime(start)} to ${localTime(until)}`);
   return show;
@@ -193,7 +245,7 @@ async function stopRequests() {
 const OPEN = ['planned', 'active', 'playing'];
 async function lightsTick() {
   const state = loadState();
-  const now = Date.now();
+  const now = new Date(process.env.CHECK_NOW || Date.now()).getTime();
   const d = state.display || { on: false };
   const before = JSON.stringify(state);
   const tonight = (sh) => new Date(sh.start || sh.best).getTime() < now + 12 * HOUR;
@@ -207,7 +259,7 @@ async function lightsTick() {
       for (const sh of open()) if (tonight(sh)) sh.status = 'stopped';
       console.log('lights: show stopped for the night from the notice');
     }
-    for (const sh of open()) if (stops.has(sh.id)) { sh.status = 'stopped'; console.log(`lights: ${sh.event} stopped from its alert`); }
+    for (const sh of open()) if (stops.has(sh.id) || (sh.group && stops.has(sh.group))) { sh.status = 'stopped'; console.log(`lights: ${sh.event} stopped from its alert`); }
   }
 
   // Changed by hand: the show ends for the night and the lights stay as they are.

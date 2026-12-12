@@ -2,11 +2,8 @@ name: Sky check
 
 on:
   schedule:
-    # Every 6 hours: about 6 PM, midnight, 6 AM and noon in Victoria (UTC-7). Off the hour, since
-    # GitHub delays schedules most at the top of the hour.
-    - cron: '7 1,7,13,19 * * *'
-    # TEMPORARY: one sky check at 9:33 PM Dec 11 Victoria time to confirm schedules fire.
-    - cron: '33 4 12 12 *'
+    # Sky check every hour, off the hour, since GitHub delays schedules most at the top of the hour.
+    - cron: '7 * * * *'
     # Patio lights: every 30 minutes from 5 PM to 10 AM, add or drop event bulbs.
     - cron: '17,47 0-16 * * *'
   workflow_dispatch:

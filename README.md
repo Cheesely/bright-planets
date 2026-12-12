@@ -10,9 +10,9 @@ Sends a push notification through [ntfy](https://ntfy.sh) when something worth s
 - Full moons, including supermoons (under 361,000 km).
 
 ## How it works
-- Runs on GitHub Actions every 6 hours (6 PM, midnight, 6 AM, noon Victoria time).
+- Runs on GitHub Actions every hour, at about 7 minutes past.
 - Sky positions are computed locally with [astronomy-engine](https://github.com/cosinekitty/astronomy). Cloud cover comes from [Open-Meteo](https://open-meteo.com). Aurora forecast from [NOAA SWPC](https://www.swpc.noaa.gov). All free, no keys.
-- Alerts when a clear viewing hour starts within the next 9 hours. One alert per event per night, tracked in `state/sent.json`.
+- Alerts on the first check where something is at least 10 degrees up in a dark, clear sky. At most one alert for the evening and night, and one for the morning (4 AM until it gets light). Each alert names what's up now and what comes up later in that part of the night. Later checks stay quiet, even if it stays clear. Tracked in `state/sent.json`.
 - Alerts go at ntfy priority 4 (high) so they pop up.
 - Each alert says what to look at, where, the best time, cloud cover then, and how long good viewing lasts.
 
