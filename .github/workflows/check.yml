@@ -2,9 +2,9 @@ name: Sky check
 
 on:
   schedule:
-    # Every 6 hours: about 6 PM, midnight, 6 AM and noon in Victoria (UTC-7). Off the hour, since
+    # TEMPORARY: every 5 minutes to confirm the schedule fires. Normally '7 1,7,13,19 * * *', off the hour, since
     # GitHub delays schedules most at the top of the hour.
-    - cron: '7 1,7,13,19 * * *'
+    - cron: '*/5 * * * *'
     # Patio lights: every 30 minutes from 5 PM to 10 AM, add or drop event bulbs.
     - cron: '17,47 0-16 * * *'
   workflow_dispatch:
@@ -58,7 +58,7 @@ jobs:
           KP_MIN: ${{ vars.KP_MIN || '6' }}
           EVENT: ${{ inputs.event }}
           GOVEE_API_KEY: ${{ secrets.GOVEE_API_KEY }}
-          CMD: ${{ github.event_name == 'schedule' && (github.event.schedule == '7 1,7,13,19 * * *' && 'check' || 'lights') || inputs.command }}
+          CMD: ${{ github.event_name == 'schedule' && (github.event.schedule == '*/5 * * * *' && 'check' || 'lights') || inputs.command }}
           SAY_TEXT: ${{ inputs.event }}
           LT_VENUS: ${{ inputs.venus }}
           LT_MARS: ${{ inputs.mars }}
