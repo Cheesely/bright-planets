@@ -124,10 +124,10 @@ async function gather(now) {
   return { win, night, cloud, kp, events };
 }
 
-// The hourly check sends at most one alert per part of the night: one for the evening and night,
-// one for the morning (4 AM until it gets light). It goes out on the first check where something is
-// at least 10 degrees up in a dark, clear sky, names what is up and what comes up later in that part,
-// and plans its patio light show. Later checks in the same part stay quiet, even if it stays clear.
+// Every hourly check sends an alert when something is at least 10 degrees up in a dark, clear sky.
+// The alert names what is up and what comes up later in this part of the night (the evening and
+// night, or the morning from 4 AM until it gets light), and lights its bulbs on the patio string.
+// There is no limit on repeats yet: each check that finds something up sends again.
 const MORNING_FROM = 4; // local hour the morning part starts
 const partOf = (t) => {
   const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: SITE.tz, hour: 'numeric', hourCycle: 'h23' }).format(t));
@@ -159,7 +159,6 @@ async function check({ dry }) {
   for (const ev of events.filter((e) => e.kind === 'eclipse' && e.id === 'solar-eclipse')) {
     const r = withClouds(ev, cloud, now, dry ? null : LOOKAHEAD_H);
     if (!r.clear) { lines.push(`${ev.name}: ${r.later ? 'clear later' : 'too cloudy'}`); continue; }
-    if (!dry && state.sent[ev.key]) continue;
     await send(format(r, { label }));
     sent++;
     if (!dry) state.sent[ev.key] = now.toISOString();
@@ -181,19 +180,21 @@ async function check({ dry }) {
   }
 
   for (const r of [...upNow, ...later]) if (r.window[1] > win.end) r.window = [r.window[0], win.end];
-  if (upNow.length && (dry || !state.sent[alertKey])) {
+  if (upNow.length) {
     const names = upNow.map((r) => r.name);
     const title = `${label}${listNames(names)} ${names.length > 1 ? 'are' : 'is'} up and the sky is clear`;
     const msg = upNow.map(upLine);
     if (later.length) msg.push(`Later: ${later.map((r) => `${r.name} from ${localTime(r.window[0])}`).join(', ')}.`);
     for (const r of [...upNow, ...later]) if (r.kind !== 'planet' && r.note) msg.push(r.note);
     let shows = [];
-    if (!dry && LIGHTS_ON) shows = [...upNow, ...later].map((r) => planShow(state, r, r.best.t, r.window, alertKey)).filter(Boolean);
+    if (!dry && LIGHTS_ON) {
+      shows = [...upNow, ...later].map((r) => planShow(state, r, r.best.t, r.window, alertKey, now)).filter(Boolean);
+      // A new alert brings the lights back, even if Stop lights was tapped or they were changed by hand earlier tonight.
+      if (shows.length && state.glowOff === night) delete state.glowOff;
+    }
     await send({ title, message: msg.join(' '), actions: shows.length ? stopButton(alertKey) : undefined });
     sent++;
-    if (!dry) state.sent[alertKey] = now.toISOString();
-  } else if (upNow.length) {
-    console.log(`  already alerted for the ${part}`);
+    if (!dry) state.sent[alertKey] = now.toISOString(); // last alert for this part, for the record only
   }
 
   if (!dry) saveState(state);
@@ -210,39 +211,54 @@ async function check({ dry }) {
 
 // Each alerted event gets a bulb on the patio string while it is up: from the start of its clear
 // viewing window to the end (it sets, the sky gets light, or clouds are forecast to come back).
-// Events with no colour in src/colors.mjs get no bulb.
+// Events with no colour in src/colors.mjs get no bulb. Every alert updates the window with the
+// latest cloud forecast and turns the bulb back on if it was stopped, dismissed or had ended.
 const lookOf = (ev) => (COLORS.EVENTS[ev.id] ? ev.id : COLORS.EVENTS[ev.kind] ? ev.kind : null);
-function planShow(state, ev, best, window, group) {
+function planShow(state, ev, best, window, group, alerted) {
   const look = lookOf(ev);
   if (!look) return null;
   const id = group ? `${group}|${ev.id}` : ev.key;
-  const same = state.shows.find((sh) => sh.id === id);
-  if (same) return same;
   const start = window ? window[0] : new Date(best.getTime() - SHOW_LEAD_MIN * 60e3);
   const until = new Date(Math.max(best.getTime() + 30 * 60e3, window ? window[1].getTime() : 0));
-  const show = { id, ...(group ? { group } : {}), event: ev.name, look, start: start.toISOString(), best: best.toISOString(), until: until.toISOString(), status: 'planned' };
+  const same = state.shows.find((sh) => sh.id === id);
+  if (same) {
+    const reopened = !OPEN.includes(same.status);
+    if (reopened) { same.status = 'planned'; same.start = start.toISOString(); }
+    Object.assign(same, { look, best: best.toISOString(), until: until.toISOString(), alerted: alerted.toISOString() });
+    console.log(`  lights ${reopened ? 'back on' : 'still planned'} for ${ev.name}: bulb ${COLORS.EVENTS[look].bulb} until ${localTime(until)}`);
+    return same;
+  }
+  const show = { id, ...(group ? { group } : {}), event: ev.name, look, start: start.toISOString(), best: best.toISOString(), until: until.toISOString(), alerted: alerted.toISOString(), status: 'planned' };
   state.shows.push(show);
   console.log(`  lights planned for ${ev.name}: bulb ${COLORS.EVENTS[look].bulb} from ${localTime(start)} to ${localTime(until)}`);
   return show;
 }
 
-// Show ids that someone tapped "Stop lights" for, from the stop topic's last 12 hours.
+// "Stop lights" taps from the stop topic's last 12 hours: a Map of id -> time of the latest tap (ms).
+// A tap only counts against a show or display that started before it, so a tap from earlier in the
+// night doesn't stop the lights that a later alert turned back on.
 async function stopRequests() {
-  if (!STOP_TOPIC) return new Set();
+  if (!STOP_TOPIC) return new Map();
   const res = await fetch(`${SERVER}/${STOP_TOPIC}/json?poll=1&since=12h`);
   if (!res.ok) throw new Error(`ntfy poll ${res.status}`);
-  const ids = new Set();
+  const ids = new Map();
   for (const line of (await res.text()).split('\n')) {
-    try { const m = JSON.parse(line); if (m.event === 'message' && m.message) ids.add(m.message.trim()); } catch {}
+    try {
+      const m = JSON.parse(line);
+      if (m.event !== 'message' || !m.message) continue;
+      const id = m.message.trim(), t = (m.time || 0) * 1000;
+      if (!ids.has(id) || t > ids.get(id)) ids.set(id, t);
+    } catch {}
   }
   return ids;
 }
+const tappedAfter = (stops, id, since) => !!id && stops.has(id) && stops.get(id) >= (since ? new Date(since).getTime() : 0);
 
 // Runs every 30 minutes through the dark hours. Lights a bulb for each event that is up now (the rest
 // of the string night-sky blue), adds and drops bulbs as windows start and end, and puts the lights
-// back when nothing is up. "Stop lights" on an alert drops that event; on the "Patio lights on"
-// notice it ends the show for the night. Changing the lights by hand ends it for the night too, and
-// nothing is put back over the change. Never sends an alert.
+// back when nothing is up. "Stop lights" on an alert drops the events it named; on the "Patio lights
+// on" notice it ends the show and the night-blue glow. Changing the lights by hand does the same and
+// leaves the change alone. Either way the next hourly alert turns the bulbs back on. Never sends an alert.
 const OPEN = ['planned', 'active', 'playing'];
 async function lightsTick({ quiet = false } = {}) {
   const state = loadState();
@@ -256,14 +272,14 @@ async function lightsTick({ quiet = false } = {}) {
   // Stop lights taps
   if (open().length || d.on) {
     const stops = await stopRequests().catch((e) => { console.warn(`could not read Stop lights taps: ${e.message}`); return new Set(); });
-    if (d.on && d.id && stops.has(d.id)) {
+    if (d.on && tappedAfter(stops, d.id, d.since)) {
       for (const sh of open()) if (tonight(sh)) sh.status = 'stopped';
       state.glowOff = String(d.id).replace(/^night-/, '');
       console.log('lights: show stopped for the night from the notice');
     }
-    for (const sh of open()) if (stops.has(sh.id) || (sh.group && stops.has(sh.group))) {
+    for (const sh of open()) if (tappedAfter(stops, sh.id, sh.alerted) || tappedAfter(stops, sh.group, sh.alerted)) {
       sh.status = 'stopped';
-      if (sh.group && stops.has(sh.group)) state.glowOff = sh.group.split('|')[0]; // Stop on an alert also ends the night-blue glow
+      if (tappedAfter(stops, sh.group, sh.alerted)) state.glowOff = sh.group.split('|')[0]; // Stop on an alert also ends the night-blue glow
       console.log(`lights: ${sh.event} stopped from its alert`);
     }
   }
@@ -335,7 +351,7 @@ async function lightsTick({ quiet = false } = {}) {
         await draw(null);
         await settle();
         const id = `night-${night}`;
-        state.display = { on: true, id, wasOn, mode, map, snapshot: await lights.snapshot().catch(() => null) };
+        state.display = { on: true, id, since: new Date(now).toISOString(), wasOn, mode, map, snapshot: await lights.snapshot().catch(() => null) };
         console.log(`lights: on for ${up.length ? up.map((sh) => sh.event).join(', ') : 'a clear sky'}${sceneId ? ` (scene "${withScene.scene}")` : ''}`);
         if (state.noticed !== night && quiet) state.noticed = night; // the alert just sent has its own Stop lights
         if (state.noticed !== night) {
