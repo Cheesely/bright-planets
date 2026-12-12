@@ -1,0 +1,82 @@
+name: Sky check
+
+on:
+  schedule:
+    # Every 6 hours: about 6 PM, midnight, 6 AM and noon in Victoria (UTC-7). Off the hour, since
+    # GitHub delays schedules most at the top of the hour.
+    - cron: '7 1,7,13,19 * * *'
+    # Patio lights: every 30 minutes from 5 PM to 10 AM, add or drop event bulbs.
+    - cron: '17,47 0-16 * * *'
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'check, dry-run, test-alerts, one, say, lights, light-test, govee-check or stop-selftest'
+        required: true
+        default: light-test
+        type: choice
+        options: [check, dry-run, test-alerts, one, say, lights, light-test, govee-check, stop-selftest]
+      event:
+        description: 'For "one": venus, jupiter, mars, saturn, full-moon, geminids, aurora... For "say": the message text'
+        required: false
+        default: venus
+      # light-test control panel: tick what to show (none ticked = tonight's events)
+      venus: { description: 'light-test: Venus', type: boolean, default: false }
+      mars: { description: 'light-test: Mars', type: boolean, default: false }
+      jupiter: { description: 'light-test: Jupiter', type: boolean, default: false }
+      saturn: { description: 'light-test: Saturn', type: boolean, default: false }
+      moon: { description: 'light-test: full moon', type: boolean, default: false }
+      meteors: { description: 'light-test: meteor shower', type: boolean, default: false }
+      aurora: { description: 'light-test: northern lights', type: boolean, default: false }
+      colors:
+        description: 'light-test: try other colours, e.g. venus=#00ff00, mars=#ff2000, sky=#000820'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sky-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          ALERT_MODE: ${{ vars.ALERT_MODE || 'live' }}
+          CLOUD_MAX: ${{ vars.CLOUD_MAX || '50' }}
+          KP_MIN: ${{ vars.KP_MIN || '6' }}
+          EVENT: ${{ inputs.event }}
+          GOVEE_API_KEY: ${{ secrets.GOVEE_API_KEY }}
+          CMD: ${{ github.event_name == 'schedule' && (github.event.schedule == '7 1,7,13,19 * * *' && 'check' || 'lights') || inputs.command }}
+          SAY_TEXT: ${{ inputs.event }}
+          LT_VENUS: ${{ inputs.venus }}
+          LT_MARS: ${{ inputs.mars }}
+          LT_JUPITER: ${{ inputs.jupiter }}
+          LT_SATURN: ${{ inputs.saturn }}
+          LT_MOON: ${{ inputs.moon }}
+          LT_METEORS: ${{ inputs.meteors }}
+          LT_AURORA: ${{ inputs.aurora }}
+          LT_COLORS: ${{ inputs.colors }}
+        run: node src/check.mjs "$CMD" "$EVENT"
+      - name: Save which alerts were sent
+        if: github.event_name == 'schedule' || inputs.command == 'check' || inputs.command == 'lights'
+        run: |
+          if ! git diff --quiet state/sent.json; then
+            git config user.name "bright-planets-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add state/sent.json
+            git commit -q -m "Record sent alerts and light shows"
+            git pull -q --rebase
+            git push -q
+          fi

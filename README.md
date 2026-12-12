@@ -1,0 +1,64 @@
+# Bright Planets
+
+Sends a push notification through [ntfy](https://ntfy.sh) when something worth seeing is in the sky over Victoria, BC, and the forecast cloud cover for that time is under 50%.
+
+## What it watches
+- Bright planets: Venus, Jupiter, Mars (when brighter than magnitude 1.0) and Saturn (brighter than 1.2), at least 10° up while it's dark.
+- Meteor shower peak nights: Quadrantids, Lyrids, Eta Aquariids, Southern Delta Aquariids, Perseids, Orionids, Leonids, Geminids.
+- Northern lights: NOAA's 3-day Kp forecast at Kp 6 or more during dark hours.
+- Eclipses: partial and total lunar eclipses with the moon up, and solar eclipses visible from Victoria.
+- Full moons, including supermoons (under 361,000 km).
+
+## How it works
+- Runs on GitHub Actions every 6 hours (6 PM, midnight, 6 AM, noon Victoria time).
+- Sky positions are computed locally with [astronomy-engine](https://github.com/cosinekitty/astronomy). Cloud cover comes from [Open-Meteo](https://open-meteo.com). Aurora forecast from [NOAA SWPC](https://www.swpc.noaa.gov). All free, no keys.
+- Alerts when a clear viewing hour starts within the next 9 hours. One alert per event per night, tracked in `state/sent.json`.
+- Alerts go at ntfy priority 4 (high) so they pop up.
+- Each alert says what to look at, where, the best time, cloud cover then, and how long good viewing lasts.
+
+## Patio lights
+While an alerted event is up, the patio string (Govee H7038, 45 bulbs) goes dark night-sky blue and each event
+lights one bulb in its own colour: Venus aquamarine, Mars red, Jupiter bright blue, Saturn warm yellow-gold,
+full moon soft cool white. Bulbs come and go as each event's clear viewing window starts and ends, and when
+nothing is up the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
+A light check runs every 30 minutes from 5 PM to 10 AM, and a "Patio lights on" notification goes out when a show starts.
+
+Colours and bulb numbers are all in `src/colors.mjs`. Moving or pulsing bulbs can't be driven from here (Govee allows
+about 10 changes a minute, and nothing runs between checks), so meteor showers and northern lights play a Govee
+DIY scene called "Meteor" or "Aurora" if one exists in the Govee app, and a plain bulb otherwise.
+
+Stopping a show:
+- **Stop lights** on an alert drops that event's bulb. On the "Patio lights on" notification it ends the show for the
+  night. The tap posts an id to the ntfy topic `<alert topic>-stop` and takes effect at the next light check. No secret
+  is in the notification: anyone who knows the topic can only stop a show.
+- Changing the lights yourself while a show plays (turning them off, picking a colour or white, changing brightness)
+  ends the show for the night and leaves your setting alone. Switching straight to another scene may not be noticed.
+
+Needs the repository secret `GOVEE_API_KEY`. Set the variable `LIGHTS` to `off` to stop the shows.
+
+### Light test
+Actions > Sky check > Run workflow, Command `light-test`. Tick the events to show (none ticked = tonight's events),
+and optionally try other colours in the colours box, like `venus=#00ff00, mars=#ff2000, sky=#000820`.
+A TEST notification with Stop lights arrives; a tap puts the lights back within about 10 seconds, or they go back
+after 10 minutes.
+
+## Settings
+Repository secrets (never in a file, and masked in run logs):
+- `NTFY_TOPIC`: the ntfy topic the alerts go to. Stop lights taps use the same name plus `-stop`. Without it nothing is sent.
+- `GOVEE_API_KEY`: the Govee key for the patio lights.
+
+Repository variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `ALERT_MODE` | `live` | `test` labels every alert TEST |
+| `CLOUD_MAX` | `50` | alert only when cloud cover is under this percent |
+| `KP_MIN` | `6` | minimum forecast Kp for a northern lights alert |
+
+## Manual runs
+Actions > Sky check > Run workflow:
+- `test-alerts`: one labelled sample of each kind of event.
+- `dry-run`: tonight's real check, labelled TEST, plus a summary, ignoring what was already sent.
+- `check`: the scheduled check.
+
+Locally: `npm ci && NTFY_TOPIC=... node src/check.mjs dry-run`.

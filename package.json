@@ -1,0 +1,14 @@
+{
+  "name": "bright-planets",
+  "version": "1.0.0",
+  "description": "Clear-sky alerts for Victoria, BC",
+  "main": "src/check.mjs",
+  "scripts": {
+    "check": "node src/check.mjs check"
+  },
+  "dependencies": {
+    "astronomy-engine": "^2.1.19"
+  },
+  "private": true,
+  "type": "module"
+}
