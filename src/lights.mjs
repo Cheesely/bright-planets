@@ -43,13 +43,10 @@ export async function paint(bulbs, hex) {
   return control({ type: 'devices.capabilities.segment_color_setting', instance: 'segmentedColorRgb', value: { segment, rgb: hexInt(hex) } });
 }
 
-// The whole string as `sky`, with `lit` ({bulb: hex}) on top: one call for the sky, one per colour.
-export async function paintSky(sky, lit, { only } = {}) {
-  const all = only || Array.from({ length: BULBS }, (_, i) => i + 1);
-  const skyBulbs = all.filter((b) => !lit[b]);
-  if (skyBulbs.length) await paint(skyBulbs, sky);
+// Every bulb from `map` ({bulb: hex}): one call per colour. `only` limits it to the bulbs that changed.
+export async function paintMap(map, { only } = {}) {
   const byColor = {};
-  for (const [b, hex] of Object.entries(lit)) if (all.includes(Number(b))) (byColor[hex.toLowerCase()] ||= []).push(Number(b));
+  for (const [b, hex] of Object.entries(map)) if (!only || only.includes(Number(b))) (byColor[hex.toLowerCase()] ||= []).push(Number(b));
   for (const [hex, bulbs] of Object.entries(byColor)) await paint(bulbs, hex);
 }
 

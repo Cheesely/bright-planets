@@ -257,6 +257,7 @@ async function lightsTick() {
     const stops = await stopRequests().catch((e) => { console.warn(`could not read Stop lights taps: ${e.message}`); return new Set(); });
     if (d.on && d.id && stops.has(d.id)) {
       for (const sh of open()) if (tonight(sh)) sh.status = 'stopped';
+      state.glowOff = String(d.id).replace(/^night-/, '');
       console.log('lights: show stopped for the night from the notice');
     }
     for (const sh of open()) if (stops.has(sh.id) || (sh.group && stops.has(sh.group))) { sh.status = 'stopped'; console.log(`lights: ${sh.event} stopped from its alert`); }
@@ -267,6 +268,7 @@ async function lightsTick() {
     const nowState = await lights.snapshot().catch(() => null);
     if (nowState && lights.changedByHand(d.snapshot, nowState)) {
       for (const sh of open()) if (tonight(sh)) sh.status = 'dismissed';
+      state.glowOff = String(d.id || '').replace(/^night-/, '');
       state.display = { on: false };
       console.log('lights: show dismissed, the lights were changed by hand');
       saveState(state);
@@ -286,8 +288,21 @@ async function lightsTick() {
   const lit = {};
   for (const sh of up) lit[COLORS.EVENTS[sh.look].bulb] = COLORS.EVENTS[sh.look].color;
 
+  // A clear, dark night with nothing up glows night blue, unless she stopped or changed the lights tonight.
+  const win = darkWindow(new Date(now));
+  const night = nightKey(win);
+  let glow = false;
+  if (!up.length && now >= win.start.getTime() && now < win.end.getTime() && state.glowOff !== night) {
+    const cloud = await fetchCloudCover().catch((e) => { console.warn(`cloud forecast unavailable: ${e.message}`); return () => null; });
+    const c = cloud(new Date(now));
+    glow = c !== null && c < CLOUD_MAX;
+    console.log(`lights: nothing up, cloud now ${c ?? 'n/a'}%, ${glow ? 'clear, night blue' : 'not clear'}`);
+  }
+  const show = up.length > 0 || glow;
+  const map = COLORS.layout(lit);
+
   if (!lights.hasKey()) {
-    if (up.length) console.log('lights waiting: GOVEE_API_KEY is not set');
+    if (show) console.log('lights waiting: GOVEE_API_KEY is not set');
   } else {
     try {
       // An event with a Govee scene in colors.mjs (meteors, northern lights) plays that scene while it is
@@ -298,37 +313,41 @@ async function lightsTick() {
       const mode = sceneId ? `scene:${sceneId}` : 'sky';
       const draw = async (prev) => {
         if (sceneId) return lights.playScene(sceneId);
-        if (prev && prev.mode === 'sky') {
-          const changedBulbs = [...new Set([...Object.keys(lit), ...Object.keys(prev.lit || {})])].map(Number)
-            .filter((b) => lit[b] !== (prev.lit || {})[b]);
-          return lights.paintSky(COLORS.SKY, lit, { only: changedBulbs });
+        if (prev && prev.mode === 'sky' && prev.map) {
+          const changed = Object.keys(map).map(Number).filter((b) => map[b] !== prev.map[b]);
+          return lights.paintMap(map, { only: changed });
         }
-        return lights.paintSky(COLORS.SKY, lit);
+        return lights.paintMap(map);
       };
       const settle = () => new Promise((r) => setTimeout(r, 8000)); // let Govee catch up before reading the state back
-      if (!up.length && d.on) {
+      if (!show && d.on) {
         await restore(d.wasOn);
         state.display = { on: false };
-        console.log('lights: nothing up any more, back to normal');
-      } else if (up.length && !d.on) {
+        console.log('lights: nothing up and not clear, back to normal');
+      } else if (show && !d.on) {
         const wasOn = await lights.poweredOn();
         if (wasOn === false) await lights.power(true);
         await draw(null);
         await settle();
-        const id = `night-${new Date(now).toISOString().slice(0, 13)}`;
-        state.display = { on: true, id, wasOn, mode, lit, snapshot: await lights.snapshot().catch(() => null) };
-        console.log(`lights: sky show on for ${up.map((sh) => sh.event).join(', ')}${sceneId ? ` (scene "${withScene.scene}")` : ''}`);
-        await send({
-          title: 'Patio lights on',
-          message: `${up.map((sh) => `${sh.event} is bulb ${COLORS.EVENTS[sh.look].bulb}`).join(', ')}. The show runs while something is up.`,
-          priority: 3,
-          actions: stopButton(id, true),
-        }).catch((e) => console.warn(`lights notice not sent: ${e.message}`));
-      } else if (up.length && (mode !== d.mode || (mode === 'sky' && JSON.stringify(lit) !== JSON.stringify(d.lit)))) {
+        const id = `night-${night}`;
+        state.display = { on: true, id, wasOn, mode, map, snapshot: await lights.snapshot().catch(() => null) };
+        console.log(`lights: on for ${up.length ? up.map((sh) => sh.event).join(', ') : 'a clear sky'}${sceneId ? ` (scene "${withScene.scene}")` : ''}`);
+        if (state.noticed !== night) {
+          state.noticed = night;
+          await send({
+            title: 'Patio lights on',
+            message: up.length
+              ? `${up.map((sh) => `${sh.event} is bulb ${COLORS.EVENTS[sh.look].bulb}`).join(', ')}. The show runs while something is up.`
+              : 'The sky is clear, so the lights are night blue until clouds come in or it gets light.',
+            priority: 3,
+            actions: stopButton(id, true),
+          }).catch((e) => console.warn(`lights notice not sent: ${e.message}`));
+        }
+      } else if (show && (mode !== d.mode || (mode === 'sky' && JSON.stringify(map) !== JSON.stringify(d.map)))) {
         await draw(d.mode === mode ? d : null);
         await settle();
-        state.display = { ...d, mode, lit, snapshot: await lights.snapshot().catch(() => d.snapshot) };
-        console.log(`lights: now showing ${up.map((sh) => sh.event).join(', ')}`);
+        state.display = { ...d, mode, map, snapshot: await lights.snapshot().catch(() => d.snapshot) };
+        console.log(`lights: now showing ${up.length ? up.map((sh) => sh.event).join(', ') : 'a clear sky'}`);
       }
     } catch (e) { console.warn(`lights failed, will retry next check: ${e.message}`); }
   }
@@ -419,7 +438,7 @@ async function lightTest() {
   const id = `test-${Date.now()}`;
   const wasOn = await lights.poweredOn();
   if (wasOn === false) await lights.power(true);
-  if (sc.id) await lights.playScene(sc.id); else await lights.paintSky(sky, lit);
+  if (sc.id) await lights.playScene(sc.id); else await lights.paintMap(COLORS.layout(lit, { sky }));
   console.log(`showing sky ${sky} with ${list}`);
   await send({
     title: 'TEST: Patio lights on',

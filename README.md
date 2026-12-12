@@ -17,28 +17,32 @@ Sends a push notification through [ntfy](https://ntfy.sh) when something worth s
 - Each alert says what to look at, where, the best time, cloud cover then, and how long good viewing lasts.
 
 ## Patio lights
-While an alerted event is up, the patio string (Govee H7038, 45 bulbs) goes dark night-sky blue and each event
-lights one bulb in its own colour: Venus aquamarine, Mars red, Jupiter bright blue, Saturn warm yellow-gold,
-full moon soft cool white. Bulbs come and go as each event's clear viewing window starts and ends, and when
-nothing is up the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
-A light check runs every 30 minutes from 5 PM to 10 AM, and a "Patio lights on" notification goes out when a show starts.
+The patio string is a Govee H7038 with 45 bulbs. Bulbs 1 to 15 are the first string, the one outside.
+- **Something up:** each alerted event that is up lights one bulb on the first string: moon 5 white, Venus 6 pink,
+  Jupiter 7 orange, Mars 8 red, Saturn 9 yellow, meteor shower 10 icy blue, northern lights 11 green, eclipse 12
+  copper. The other bulbs on the first string are dark, and the second string (16 to 45) is night blue `#030420`.
+- **Clear, nothing up:** on a dark, clear night the whole string glows night blue, so a clear sky is never dark.
+- **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
 
-Colours and bulb numbers are all in `src/colors.mjs`. Moving or pulsing bulbs can't be driven from here (Govee allows
+A light check runs every 30 minutes from 5 PM to 10 AM. One "Patio lights on" notification goes out the first time the
+lights come on each night.
+
+Colours and bulb numbers are all in `src/colors.mjs`, with the night blue as `SKY`. Moving or pulsing bulbs can't be driven from here (Govee allows
 about 10 changes a minute, and nothing runs between checks), so meteor showers and northern lights play a Govee
 DIY scene called "Meteor" or "Aurora" if one exists in the Govee app, and a plain bulb otherwise.
 
 Stopping a show:
-- **Stop lights** on an alert drops that event's bulb. On the "Patio lights on" notification it ends the show for the
-  night. The tap posts an id to the ntfy topic `<alert topic>-stop` and takes effect at the next light check. No secret
+- **Stop lights** on an alert drops the bulbs of the events it named. On the "Patio lights on" notification it ends
+  the show and the night-blue glow for the night. The tap posts an id to the ntfy topic `<alert topic>-stop` and takes effect at the next light check. No secret
   is in the notification: anyone who knows the topic can only stop a show.
 - Changing the lights yourself while a show plays (turning them off, picking a colour or white, changing brightness)
-  ends the show for the night and leaves your setting alone. Switching straight to another scene may not be noticed.
+  ends the show and the night-blue glow for the night and leaves your setting alone. Switching straight to another scene may not be noticed.
 
 Needs the repository secret `GOVEE_API_KEY`. Set the variable `LIGHTS` to `off` to stop the shows.
 
 ### Light test
 Actions > Sky check > Run workflow, Command `light-test`. Tick the events to show (none ticked = tonight's events),
-and optionally try other colours in the colours box, like `venus=#00ff00, mars=#ff2000, sky=#000820`.
+and optionally try other colours in the colours box, like `venus=#00ff00, mars=#ff2000, sky=#030420`.
 A TEST notification with Stop lights arrives; a tap puts the lights back within about 10 seconds, or they go back
 after 10 minutes.
 

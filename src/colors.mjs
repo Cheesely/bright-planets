@@ -1,24 +1,36 @@
-// Patio light colours: the one place to tune how the string looks during a sky show.
+// Patio light colours and bulbs: the one place to tune how the string looks during a sky show.
 //
-// While something is visible, the whole string is SKY (dark night-sky blue) and each event that is up
-// right now lights one bulb in its own colour. Bulbs are numbered 1 to 45 from the start of the string.
+// Bulbs are numbered 1 to 45 from the start of the string. The first string (bulbs 1 to 15) is the one
+// outside, and each event that is up lights one bulb on it in its own colour (bulbs 5 to 12). While
+// something is up, the other bulbs on the first string are dark and the second string (16 to 45) is SKY.
+// On a clear night with nothing up, the whole string glows SKY, so a clear sky is never dark. Cloudy
+// means the lights go back to how they were.
 // Colours are hex, like '#ff0000' for red. Edit here (on GitHub: open this file and tap the pencil),
 // commit, then run light-test to see the result.
 //
 // Moving or pulsing bulbs can't be driven from here (Govee allows about 10 changes a minute, and nothing
 // runs between the 30-minute light checks). An event with `scene` plays that Govee DIY scene instead,
-// if one with that name exists in the Govee app (for example "Meteor": blue string with one white bulb
-// running along it; "Aurora": a bulb fading between green and purple). Without the scene it gets its bulb.
+// if one with that name exists in the Govee app. Without the scene it gets its bulb.
 
-export const SKY = '#000a3c';
+export const SKY = '#030420';   // night blue
+export const DARK = '#000000';  // unused bulbs on the first string while something is up
+export const FIRST_STRING = 15; // bulbs 1 to 15 are the string outside
 
 export const EVENTS = {
-  venus:       { color: '#7fffd4', bulb: 9 },   // aquamarine
-  mars:        { color: '#ff0000', bulb: 16 },  // red
-  jupiter:     { color: '#1e90ff', bulb: 23 },  // bright blue
-  saturn:      { color: '#ffb428', bulb: 30 },  // warm yellow-gold
-  'full-moon': { color: '#c8dcff', bulb: 37 },  // soft cool white, one bulb
-  meteors:     { color: '#ffffff', bulb: 4, scene: 'Meteor' },   // any meteor shower: white
-  aurora:      { color: '#00ff64', bulb: 42, scene: 'Aurora' },  // northern lights: green
-  eclipse:     { color: '#ff5014', bulb: 33 },  // lunar or solar eclipse: copper orange
+  'full-moon': { color: '#ffffff', bulb: 5 },   // moon: white
+  venus:       { color: '#ff3c9a', bulb: 6 },   // pink
+  jupiter:     { color: '#ff8000', bulb: 7 },   // orange
+  mars:        { color: '#ff0000', bulb: 8 },   // red
+  saturn:      { color: '#ffdd00', bulb: 9 },   // yellow
+  meteors:     { color: '#9fe8ff', bulb: 10, scene: 'Meteor' },  // any meteor shower: icy blue
+  aurora:      { color: '#00ff66', bulb: 11, scene: 'Aurora' },  // northern lights: green
+  eclipse:     { color: '#ff5014', bulb: 12 },  // lunar or solar eclipse: copper orange
 };
+
+// Every bulb's colour for a show. `lit` is {bulb: hex} for the events that are up (empty = clear, nothing up).
+export function layout(lit, { sky = SKY, bulbs = 45 } = {}) {
+  const any = Object.keys(lit).length > 0;
+  const map = {};
+  for (let b = 1; b <= bulbs; b++) map[b] = b <= FIRST_STRING ? (lit[b] || (any ? DARK : sky)) : sky;
+  return map;
+}
