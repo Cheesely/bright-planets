@@ -1,5 +1,6 @@
-// Patio lights: a Govee H7038 string (45 bulbs). During a sky show the whole string goes
-// night-sky blue and each event that is up lights one bulb in its own colour (src/colors.mjs).
+// Patio lights: a Govee H7038 string (45 bulbs). During a sky show each event that is up lights one
+// bulb on the first string in its own colour; on a clear night with nothing up the first string glows
+// night-sky blue. The second string stays off (src/colors.mjs).
 // Afterwards it goes back to how it was: off if it was off, otherwise her "slower chase" scene.
 // Uses the Govee cloud API's per-bulb colour setting (segmentedColorRgb).
 //

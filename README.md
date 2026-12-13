@@ -20,8 +20,9 @@ Sends a push notification through [ntfy](https://ntfy.sh) when something worth s
 The patio string is a Govee H7038 with 45 bulbs. Bulbs 1 to 15 are the first string, the one outside.
 - **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb on the first string: moon 5 white, Venus 6 pink,
   Jupiter 7 orange, Mars 8 red, Saturn 9 yellow, meteor shower 10 icy blue, northern lights 11 green, eclipse 12
-  copper. The other bulbs on the first string are dark, and the second string (16 to 45) is night blue `#030420`.
-- **Clear, nothing up:** on a dark, clear night the whole string glows night blue, so a clear sky is never dark.
+  copper. The other bulbs on the first string are dark.
+- **Clear, nothing up:** on a dark, clear night the first string glows night blue `#030420`, so a clear sky is never dark.
+- **Second string (16 to 45):** always off while Bright Planets has the lights, both during a show and in the night-blue glow.
 - **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
 
 A light check runs every 30 minutes from 5 PM to 10 AM. One "Patio lights on" notification goes out the first time the

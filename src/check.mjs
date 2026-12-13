@@ -255,7 +255,7 @@ async function stopRequests() {
 const tappedAfter = (stops, id, since) => !!id && stops.has(id) && stops.get(id) >= (since ? new Date(since).getTime() : 0);
 
 // Runs every 30 minutes through the dark hours. Lights a bulb for each event that is up now (the rest
-// of the string night-sky blue), adds and drops bulbs as windows start and end, and puts the lights
+// of the first string dark, the second string off), adds and drops bulbs as windows start and end, and puts the lights
 // back when nothing is up. "Stop lights" on an alert drops the events it named; on the "Patio lights
 // on" notice it ends the show and the night-blue glow. Changing the lights by hand does the same and
 // leaves the change alone. Either way the next hourly alert turns the bulbs back on. Never sends an alert.

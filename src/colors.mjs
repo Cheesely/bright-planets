@@ -2,9 +2,9 @@
 //
 // Bulbs are numbered 1 to 45 from the start of the string. The first string (bulbs 1 to 15) is the one
 // outside, and each event that is up lights one bulb on it in its own colour (bulbs 5 to 12). While
-// something is up, the other bulbs on the first string are dark and the second string (16 to 45) is SKY.
-// On a clear night with nothing up, the whole string glows SKY, so a clear sky is never dark. Cloudy
-// means the lights go back to how they were.
+// something is up, the other bulbs on the first string are dark. On a clear night with nothing up, the
+// first string glows SKY, so a clear sky is never dark. The second string (16 to 45) is folded in with the
+// Christmas lights, so Bright Planets always turns it off (DARK). Cloudy means the lights go back to how they were.
 // Colours are hex, like '#ff0000' for red. Edit here (on GitHub: open this file and tap the pencil),
 // commit, then run light-test to see the result.
 //
@@ -13,7 +13,7 @@
 // if one with that name exists in the Govee app. Without the scene it gets its bulb.
 
 export const SKY = '#030420';   // night blue
-export const DARK = '#000000';  // unused bulbs on the first string while something is up
+export const DARK = '#000000';  // off: unused first-string bulbs while something is up, and the whole second string
 export const FIRST_STRING = 15; // bulbs 1 to 15 are the string outside
 
 export const EVENTS = {
@@ -31,6 +31,6 @@ export const EVENTS = {
 export function layout(lit, { sky = SKY, bulbs = 45 } = {}) {
   const any = Object.keys(lit).length > 0;
   const map = {};
-  for (let b = 1; b <= bulbs; b++) map[b] = b <= FIRST_STRING ? (lit[b] || (any ? DARK : sky)) : sky;
+  for (let b = 1; b <= bulbs; b++) map[b] = b <= FIRST_STRING ? (lit[b] || (any ? DARK : sky)) : DARK;
   return map;
 }
