@@ -259,8 +259,13 @@ const tappedAfter = (stops, id, since) => !!id && stops.has(id) && stops.get(id)
 // back when nothing is up. "Stop lights" on an alert drops the events it named; on the "Patio lights
 // on" notice it ends the show and the night-blue glow. Changing the lights by hand does the same and
 // leaves the change alone. Either way the next hourly alert turns the bulbs back on. Never sends an alert.
+//
+// `alerted`: the check just sent an alert. Then every bulb is painted again, even if the last show
+// looks unchanged: the string is shared (the BudgetPlus fridge Christmas lights, task lights and the
+// Govee app paint the same bulbs), and Govee's state doesn't report per-bulb colours, so a repaint by
+// something else can't be noticed. An alert also wins over a change by hand.
 const OPEN = ['planned', 'active', 'playing'];
-async function lightsTick({ quiet = false } = {}) {
+async function lightsTick({ alerted = false } = {}) {
   const state = loadState();
   const now = new Date(process.env.CHECK_NOW || Date.now()).getTime();
   const d = state.display || { on: false };
@@ -284,8 +289,8 @@ async function lightsTick({ quiet = false } = {}) {
     }
   }
 
-  // Changed by hand: the show ends for the night and the lights stay as they are.
-  if (d.on && d.snapshot && lights.hasKey()) {
+  // Changed by hand: the show ends for the night and the lights stay as they are (unless an alert was just sent).
+  if (!alerted && d.on && d.snapshot && lights.hasKey()) {
     const nowState = await lights.snapshot().catch(() => null);
     if (nowState && lights.changedByHand(d.snapshot, nowState)) {
       for (const sh of open()) if (tonight(sh)) sh.status = 'dismissed';
@@ -321,6 +326,7 @@ async function lightsTick({ quiet = false } = {}) {
   }
   const show = up.length > 0 || glow;
   const map = COLORS.layout(lit);
+  let drawn = false;
 
   if (!lights.hasKey()) {
     if (show) console.log('lights waiting: GOVEE_API_KEY is not set');
@@ -353,7 +359,7 @@ async function lightsTick({ quiet = false } = {}) {
         const id = `night-${night}`;
         state.display = { on: true, id, since: new Date(now).toISOString(), wasOn, mode, map, snapshot: await lights.snapshot().catch(() => null) };
         console.log(`lights: on for ${up.length ? up.map((sh) => sh.event).join(', ') : 'a clear sky'}${sceneId ? ` (scene "${withScene.scene}")` : ''}`);
-        if (state.noticed !== night && quiet) state.noticed = night; // the alert just sent has its own Stop lights
+        if (state.noticed !== night && alerted) state.noticed = night; // the alert just sent has its own Stop lights
         if (state.noticed !== night) {
           state.noticed = night;
           await send({
@@ -365,6 +371,14 @@ async function lightsTick({ quiet = false } = {}) {
             actions: stopButton(id, true),
           }).catch((e) => console.warn(`lights notice not sent: ${e.message}`));
         }
+      } else if (show && alerted) {
+        // Repaint everything: the record says the show is up, but the bulbs may have been painted over since.
+        if ((await lights.poweredOn()) === false) await lights.power(true);
+        await draw(null);
+        await settle();
+        state.display = { ...d, mode, map, snapshot: await lights.snapshot().catch(() => d.snapshot) };
+        drawn = true;
+        console.log(`lights: painted again for ${up.length ? up.map((sh) => sh.event).join(', ') : 'a clear sky'} with the alert`);
       } else if (show && (mode !== d.mode || (mode === 'sky' && JSON.stringify(map) !== JSON.stringify(d.map)))) {
         await draw(d.mode === mode ? d : null);
         await settle();
@@ -374,7 +388,7 @@ async function lightsTick({ quiet = false } = {}) {
     } catch (e) { console.warn(`lights failed, will retry next check: ${e.message}`); }
   }
   if (JSON.stringify(state) !== before) saveState(state);
-  else console.log('lights: nothing due');
+  else if (!drawn) console.log('lights: nothing due');
 }
 
 async function restore(wasOn) {
@@ -491,7 +505,7 @@ async function stopSelfTest() {
 const run = { 'light-test': lightTest, 'govee-check': goveeCheck, 'stop-selftest': stopSelfTest, lights: lightsTick, say: () => send({ title: 'TEST', message: process.env.SAY_TEXT || 'test' }), one: () => one(process.argv[3] || 'venus'), check: async () => {
   // The check turns the lights on itself, so they don't wait for the separate light schedule.
   const sent = await check({ dry: false });
-  if (LIGHTS_ON) await lightsTick({ quiet: sent > 0 });
+  if (LIGHTS_ON) await lightsTick({ alerted: sent > 0 });
 }, 'dry-run': () => check({ dry: true }), 'test-alerts': testAlerts }[CMD];
 if (!run) { console.error(`unknown command ${CMD}`); process.exit(2); }
 run().catch((e) => { console.error(e); process.exit(1); });

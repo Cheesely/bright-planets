@@ -39,6 +39,9 @@ Stopping a show:
   ends the show and the night-blue glow and leaves your setting alone. Switching straight to another scene may not be noticed.
 - Either way, the lights stay off only until the next hourly alert, which turns the bulbs back on. A tap only counts
   against lights that were on before it, so an earlier tap doesn't stop the lights a later alert brought back.
+- Every alert paints all the bulbs again, even when the show is already on: the string is shared with the BudgetPlus
+  fridge (Christmas lights, task lights), and Govee doesn't report bulb colours, so a repaint by something else can't
+  be noticed between checks.
 
 Needs the repository secret `GOVEE_API_KEY`. Set the variable `LIGHTS` to `off` to stop the shows.
 
