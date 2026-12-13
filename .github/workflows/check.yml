@@ -1,11 +1,6 @@
 name: Sky check
 
 on:
-  schedule:
-    # Sky check every hour, off the hour, since GitHub delays schedules most at the top of the hour.
-    - cron: '7 * * * *'
-    # Patio lights: every 30 minutes from 5 PM to 10 AM, add or drop event bulbs.
-    - cron: '17,47 0-16 * * *'
   workflow_dispatch:
     inputs:
       command:
