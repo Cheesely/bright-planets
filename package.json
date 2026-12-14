@@ -4,7 +4,8 @@
   "description": "Clear-sky alerts for Victoria, BC",
   "main": "src/check.mjs",
   "scripts": {
-    "check": "node src/check.mjs check"
+    "check": "node src/check.mjs check",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "astronomy-engine": "^2.1.19"

@@ -18,9 +18,10 @@ Sends a push notification through [ntfy](https://ntfy.sh) when something worth s
 
 ## Patio lights
 The patio string is a Govee H7038 with 45 bulbs. Bulbs 1 to 15 are the first string, the one outside.
-- **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb on the first string: moon 5 white, Venus 6 pink,
-  Jupiter 7 orange, Mars 8 red, Saturn 9 yellow, meteor shower 10 icy blue, northern lights 11 green, eclipse 12
-  copper. The other bulbs on the first string are dark.
+- **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb on the first string.
+  The string is folded back on itself at bulb 12, so along the patio from the far end the bulbs run 12, 11, 13, 10, 14, 9, 15, 8, 16, 7, ...
+  The events take the first 8 of those spots, side by side: moon 12 white, Venus 11 pink, Jupiter 13 orange, Mars 10 red,
+  Saturn 14 yellow, meteor shower 9 icy blue, northern lights 15 green, eclipse 8 copper. Every other bulb (1 to 7 and 16 to 45) is dark.
 - **Clear, nothing up:** on a dark, clear night the first string glows night blue `#030420`, so a clear sky is never dark.
 - **Second string (16 to 45):** always off while Bright Planets has the lights, both during a show and in the night-blue glow.
 - **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
@@ -51,6 +52,9 @@ Actions > Sky check > Run workflow, Command `light-test`. Tick the events to sho
 and optionally try other colours in the colours box, like `venus=#00ff00, mars=#ff2000, sky=#030420`.
 A TEST notification with Stop lights arrives; a tap puts the lights back within about 10 seconds, or they go back
 after 10 minutes.
+
+### Tests
+`npm test` checks the bulb layout with the Govee calls faked (nothing reaches the real lights).
 
 ## Settings
 Repository secrets (never in a file, and masked in run logs):
