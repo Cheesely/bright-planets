@@ -17,13 +17,16 @@ Sends a push notification through [ntfy](https://ntfy.sh) when something worth s
 - Each alert says what to look at, where, the best time, cloud cover then, and how long good viewing lasts.
 
 ## Patio lights
-The patio string is a Govee H7038 with 45 bulbs. Bulbs 1 to 15 are the first string, the one outside.
-- **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb on the first string.
-  The string is folded back on itself at bulb 12, so along the patio from the far end the bulbs run 12, 11, 13, 10, 14, 9, 15, 8, 16, 7, ...
-  The events take the first 8 of those spots, side by side: moon 12 white, Venus 11 pink, Jupiter 13 orange, Mars 10 red,
-  Saturn 14 yellow, meteor shower 9 icy blue, northern lights 15 green, eclipse 8 copper. Every other bulb (1 to 7 and 16 to 45) is dark.
-- **Clear, nothing up:** on a dark, clear night the first string glows night blue `#030420`, so a clear sky is never dark.
-- **Second string (16 to 45):** always off while Bright Planets has the lights, both during a show and in the night-blue glow.
+The patio string is a Govee H7038 with 45 bulbs, folded back on itself at bulb 12, so along the patio from the far end
+the bulbs run 12, 11, 13, 10, 14, 9, 15, 8, 16, 7, 17, 6, 18, 5, 19, 4, 20, 3, 21, 2, 22, 1, then 23 to 45.
+A pillar stands between bulb 7 and bulb 17.
+- **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb right of the pillar.
+  The two far-end spots (12 and 11) are dark, and the events take the next 8 spots, side by side: moon 13 white, Venus 10 pink,
+  Jupiter 14 orange, Mars 9 red, Saturn 15 yellow, meteor shower 8 icy blue, northern lights 16 green, eclipse 7 copper.
+  Event spots with nothing up are dark.
+- **Left of the pillar** (17, 6, 18, 5, 19, 4, 20, 3, 21, 2, 22, 1 and 23 to 45): night blue `#030420` whenever Bright Planets
+  sets the lights, both during a show and in the clear-night glow.
+- **Clear, nothing up:** on a dark, clear night the whole string glows night blue `#030420`, so a clear sky is never dark.
 - **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
 
 A light check runs every 30 minutes from 5 PM to 10 AM. One "Patio lights on" notification goes out the first time the
