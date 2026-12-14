@@ -28,6 +28,8 @@ A pillar stands between bulb 7 and bulb 17.
   sets the lights, both during a show and in the clear-night glow.
 - **Clear, nothing up:** on a dark, clear night the whole string glows night blue `#030420`, so a clear sky is never dark.
 - **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "Christmas Gumdrops" scene).
+  That name is looked for among your DIY scenes, then your snapshots, then Govee's built-in scenes. If none has it,
+  the run logs a warning listing every name it found and turns the lights off, so a show never stays on by mistake.
 
 A light check runs every 30 minutes from 5 PM to 10 AM. One "Patio lights on" notification goes out the first time the
 lights come on each night.

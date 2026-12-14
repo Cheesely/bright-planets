@@ -334,12 +334,13 @@ async function lightsTick({ alerted = false } = {}) {
     try {
       // An event with a Govee scene in colors.mjs (meteors, northern lights) plays that scene while it is
       // up, if she has made it in the Govee app; otherwise it gets its bulb like the rest.
-      let sceneId = null;
+      let scene = null;
       const withScene = up.map((sh) => COLORS.EVENTS[sh.look]).find((e) => e.scene);
-      if (withScene) sceneId = (await lights.findScene(withScene.scene)).id || null;
+      if (withScene) { const sc = await lights.findScene(withScene.scene, { kinds: ['diy'] }); if (sc.id) scene = sc; }
+      const sceneId = scene && scene.id;
       const mode = sceneId ? `scene:${sceneId}` : 'sky';
       const draw = async (prev) => {
-        if (sceneId) return lights.playScene(sceneId);
+        if (scene) return lights.playScene(scene);
         if (prev && prev.mode === 'sky' && prev.map) {
           const changed = Object.keys(map).map(Number).filter((b) => map[b] !== prev.map[b]);
           return lights.paintMap(map, { only: changed });
@@ -392,16 +393,17 @@ async function lightsTick({ alerted = false } = {}) {
 }
 
 async function restore(wasOn) {
-  if (wasOn === false) return lights.power(false);
-  const after = await lights.findScene(lights.AFTER_SCENE);
-  if (after.id) await lights.playScene(after.id);
+  const r = await lights.restoreAfterShow(wasOn);
+  if (r.did === 'scene') console.log(`lights: back to the "${r.scene.name}" ${r.scene.kind === 'diy' ? 'DIY scene' : r.scene.kind === 'snapshot' ? 'snapshot' : 'built-in scene'}`);
+  return r;
 }
 
 // Read-only: checks the Govee key and the after-show scene. Doesn't change the lights.
 async function goveeCheck() {
   if (!lights.hasKey()) { console.log('GOVEE_API_KEY is not set'); process.exitCode = 1; return; }
   const sc = await lights.findScene(lights.AFTER_SCENE);
-  console.log(`Govee key works. "${lights.AFTER_SCENE}" scene ${sc.id ? 'found' : 'not found, so the lights stay on the sky colours after a show'}.`);
+  console.log(`Govee key works. "${lights.AFTER_SCENE}" ${sc.id ? `found (${sc.kind === 'diy' ? 'DIY scene' : sc.kind === 'snapshot' ? 'snapshot' : 'built-in scene'} "${sc.name}")` : 'not found, so the lights are turned off after a show'}.`);
+  console.log(`Found ${lights.describeNames(sc.names)}.`);
 }
 
 
@@ -469,12 +471,12 @@ async function lightTest() {
   for (const k of looks) lit[COLORS.EVENTS[k].bulb] = colors[k];
   let list = looks.map((k) => `${k} bulb ${COLORS.EVENTS[k].bulb} ${colors[k]}`).join(', ');
   const withScene = looks.map((k) => COLORS.EVENTS[k]).find((e) => e.scene);
-  const sc = withScene ? await lights.findScene(withScene.scene) : {};
+  const sc = withScene ? await lights.findScene(withScene.scene, { kinds: ['diy'] }) : {};
   if (withScene) list += sc.id ? `. Playing your "${withScene.scene}" scene, which replaces the bulbs while it is up` : `. No Govee scene called "${withScene.scene}" yet, so it shows as a plain bulb`;
   const id = `test-${Date.now()}`;
   const wasOn = await lights.poweredOn();
   if (wasOn === false) await lights.power(true);
-  if (sc.id) await lights.playScene(sc.id); else await lights.paintMap(COLORS.layout(lit, { sky }));
+  if (sc.id) await lights.playScene(sc); else await lights.paintMap(COLORS.layout(lit, { sky }));
   console.log(`showing sky ${sky} with ${list}`);
   await send({
     title: 'TEST: Patio lights on',

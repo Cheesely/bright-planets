@@ -2,7 +2,9 @@
 // bulb right of the patio pillar in its own colour, and the bulbs left of the pillar glow night blue; on a
 // clear night with nothing up the whole string glows night blue (src/colors.mjs).
 // Afterwards it goes back to how it was: off if it was off, otherwise her "Christmas Gumdrops" scene
-// (LIGHTS_AFTER_SCENE overrides it; scene names match ignoring case, spaces and punctuation).
+// (LIGHTS_AFTER_SCENE overrides it; scene names match ignoring case, spaces and punctuation). That name is
+// looked up among her DIY scenes, then her snapshots, then Govee's built-in scenes; if none has it, the
+// lights are turned off rather than left on the show.
 // Uses the Govee cloud API's per-bulb colour setting (segmentedColorRgb).
 //
 // Key: GOVEE_API_KEY (a GitHub Actions secret, never in git). No key = lights skipped, alerts unaffected.
@@ -39,15 +41,17 @@ export function _setTiming({ sleep: s, now: n } = {}) {
 
 class Retryable extends Error {}
 
-async function attempt(path, payload) {
+async function attempt(path, payload, method = 'POST') {
   let res;
   try {
-    res = await fetch(`${API}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Govee-API-Key': process.env.GOVEE_API_KEY },
-      body: JSON.stringify({ requestId: crypto.randomUUID(), payload: { sku: SKU, device: DEVICE, ...payload } }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    res = await fetch(`${API}${path}`, method === 'GET'
+      ? { method, headers: { 'Govee-API-Key': process.env.GOVEE_API_KEY }, signal: AbortSignal.timeout(TIMEOUT_MS) }
+      : {
+        method,
+        headers: { 'Content-Type': 'application/json', 'Govee-API-Key': process.env.GOVEE_API_KEY },
+        body: JSON.stringify({ requestId: crypto.randomUUID(), payload: { sku: SKU, device: DEVICE, ...payload } }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
   } catch (err) {
     const why = err && (err.name === 'TimeoutError' || err.name === 'AbortError')
       ? `didn't answer within ${TIMEOUT_MS / 1000} s` : `couldn't be reached (${err && err.message})`;
@@ -64,10 +68,10 @@ async function attempt(path, payload) {
     }
     throw new Error(msg);
   }
-  return body.payload || {};
+  return body.payload || body.data || {};
 }
 
-async function govee(path, payload, { isControl = false } = {}) {
+async function govee(path, payload, { isControl = false, method = 'POST' } = {}) {
   for (let tries = 1; ; tries++) {
     if (isControl) {
       const wait = lastControlAt + CONTROL_GAP_MS - now();
@@ -75,7 +79,7 @@ async function govee(path, payload, { isControl = false } = {}) {
       lastControlAt = now();
     }
     try {
-      return await attempt(path, payload);
+      return await attempt(path, payload, method);
     } catch (err) {
       if (!(err instanceof Retryable)) throw err;
       if (tries > RETRY_WAITS_MS.length) {
@@ -133,18 +137,72 @@ export function changedByHand(before, now) {
   return WATCHED.some((k) => k in before && k in now && JSON.stringify(before[k]) !== JSON.stringify(now[k]));
 }
 
-// Her DIY scene with this name, as {id, name}, or null if she hasn't made it.
-export async function findScene(name) {
-  const { capabilities = [] } = await govee('/device/diy-scenes', {});
-  const cap = capabilities.find((c) => c.instance === 'diyScene') || capabilities[0];
-  if (cap && DIY_TYPES.includes(cap.type)) diyType = cap.type;
-  const options = (cap && cap.parameters && cap.parameters.options) || [];
-  const found = options.find((o) => sceneKey(o.name) === sceneKey(name));
-  return found ? { id: found.value, name: found.name, all: options.map((o) => o.name) } : { id: null, all: options.map((o) => o.name) };
+// Where a scene can come from, in the order they're searched: her DIY scenes, her snapshots (saved in the
+// Govee app, listed in the device's capabilities) and Govee's built-in scenes for this light.
+export const SCENE_KINDS = ['diy', 'snapshot', 'builtin'];
+const KIND_LABEL = { diy: 'DIY scenes', snapshot: 'snapshots', builtin: 'built-in scenes' };
+
+async function sceneOptions(kind) {
+  if (kind === 'diy') {
+    const { capabilities = [] } = await govee('/device/diy-scenes', {});
+    const cap = capabilities.find((c) => c.instance === 'diyScene') || capabilities[0];
+    if (cap && DIY_TYPES.includes(cap.type)) diyType = cap.type;
+    return { type: diyType, instance: 'diyScene', options: (cap && cap.parameters && cap.parameters.options) || [] };
+  }
+  if (kind === 'builtin') {
+    const { capabilities = [] } = await govee('/device/scenes', {});
+    const cap = capabilities.find((c) => c.instance === 'lightScene');
+    return { type: (cap && cap.type) || 'devices.capabilities.dynamic_scene', instance: 'lightScene', options: (cap && cap.parameters && cap.parameters.options) || [] };
+  }
+  // Snapshots aren't in a scenes list: they're a capability of the device in /user/devices.
+  const devices = await govee('/user/devices', null, { method: 'GET' });
+  const dev = (Array.isArray(devices) ? devices : []).find((d) => d.device === DEVICE && (!d.sku || d.sku === SKU));
+  const cap = dev && (dev.capabilities || []).find((c) => c.instance === 'snapshot');
+  return { type: (cap && cap.type) || 'devices.capabilities.dynamic_scene', instance: 'snapshot', options: (cap && cap.parameters && cap.parameters.options) || [] };
 }
 
-// Start a DIY scene by id, with the type Govee lists it under; if refused, the other type once.
-export async function playScene(id) {
+// The scene with this name: {id, name, kind, type, instance, value, all, names}, or {id: null, all, names} if
+// none has it. `all` is every name found; `names` the same by kind. `kinds` limits where it looks (in that
+// order). A source that can't be read is skipped with a warning; if none can be read, it throws.
+export async function findScene(name, { kinds = SCENE_KINDS } = {}) {
+  const names = {};
+  const failed = [];
+  let found = null;
+  for (const kind of kinds) {
+    let src;
+    try {
+      src = await sceneOptions(kind);
+    } catch (err) {
+      failed.push(kind);
+      console.warn(`couldn't read Govee ${KIND_LABEL[kind]}: ${err.message}`);
+      continue;
+    }
+    names[kind] = src.options.map((o) => o.name);
+    const o = src.options.find((x) => sceneKey(x.name) === sceneKey(name));
+    if (o) {
+      const id = kind === 'diy' ? o.value : `${kind}:${JSON.stringify(o.value)}`;
+      found = { id, name: o.name, kind, type: src.type, instance: src.instance, value: o.value };
+      break;
+    }
+  }
+  if (!found && failed.length === kinds.length) throw new Error(`couldn't read any Govee scene list to find "${name}"`);
+  const all = Object.values(names).flat();
+  return found ? { ...found, all, names } : { id: null, all, names };
+}
+
+// What findScene found, as one line for the logs.
+export function describeNames(names = {}) {
+  return SCENE_KINDS.filter((k) => k in names)
+    .map((k) => `${KIND_LABEL[k]}: ${names[k].length ? names[k].map((n) => `"${n}"`).join(', ') : 'none'}`).join('; ');
+}
+
+// Start a scene from findScene (or a DIY scene id, as before). DIY scenes go with the type Govee lists them
+// under, and if refused, the other type once; snapshots and built-in scenes with what Govee listed.
+export async function playScene(scene) {
+  if (scene && typeof scene === 'object' && scene.kind !== 'diy') {
+    return control({ type: scene.type, instance: scene.instance, value: scene.value });
+  }
+  const id = scene && typeof scene === 'object' ? scene.value : scene;
   const send = (type) => control({ type, instance: 'diyScene', value: id });
   try {
     return await send(diyType);
@@ -155,4 +213,16 @@ export async function playScene(id) {
     diyType = other;
     return out;
   }
+}
+
+// After a show: off if they were off before; otherwise the after scene (AFTER_SCENE). If no DIY scene,
+// snapshot or built-in scene has that name, it says so with every name it found and turns the lights off:
+// the show must not stay up, and Govee can't say what was playing before it, so off is the one safe guess.
+export async function restoreAfterShow(wasOn) {
+  if (wasOn === false) { await power(false); return { did: 'off' }; }
+  const sc = await findScene(AFTER_SCENE);
+  if (sc.id) { await playScene(sc); return { did: 'scene', scene: sc }; }
+  console.warn(`WARNING: no scene called "${AFTER_SCENE}" (looked in ${describeNames(sc.names) || 'nothing readable'}), so the lights are turned off instead of staying on the show. Save it in the Govee app (a snapshot works) or set LIGHTS_AFTER_SCENE to one of these names.`);
+  await power(false);
+  return { did: 'off-no-scene', names: sc.names };
 }
