@@ -5,16 +5,6 @@
   },
   "shows": [
     {
-      "id": "2026-12-11|night|saturn",
-      "group": "2026-12-11|night",
-      "event": "Saturn",
-      "look": "saturn",
-      "start": "2026-12-12T05:00:00.000Z",
-      "best": "2026-12-12T05:00:00.000Z",
-      "until": "2026-12-12T09:00:00.000Z",
-      "status": "stopped"
-    },
-    {
       "id": "2026-12-11|night|jupiter",
       "group": "2026-12-11|night",
       "event": "Jupiter",
