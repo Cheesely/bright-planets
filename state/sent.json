@@ -3,41 +3,7 @@
     "2026-12-11|night": "2026-12-12T05:17:27.806Z",
     "2026-12-11|morning": "2026-12-12T15:07:13.367Z"
   },
-  "shows": [
-    {
-      "id": "2026-12-11|morning|jupiter",
-      "group": "2026-12-11|morning",
-      "event": "Jupiter",
-      "look": "jupiter",
-      "start": "2026-12-12T14:00:00.000Z",
-      "best": "2026-12-12T15:00:00.000Z",
-      "until": "2026-12-12T15:30:00.000Z",
-      "status": "done",
-      "alerted": "2026-12-12T15:07:13.367Z"
-    },
-    {
-      "id": "2026-12-11|morning|mars",
-      "group": "2026-12-11|morning",
-      "event": "Mars",
-      "look": "mars",
-      "start": "2026-12-12T14:00:00.000Z",
-      "best": "2026-12-12T15:00:00.000Z",
-      "until": "2026-12-12T15:30:00.000Z",
-      "status": "done",
-      "alerted": "2026-12-12T15:07:13.367Z"
-    },
-    {
-      "id": "2026-12-11|morning|venus",
-      "group": "2026-12-11|morning",
-      "event": "Venus",
-      "look": "venus",
-      "start": "2026-12-12T14:00:00.000Z",
-      "best": "2026-12-12T15:00:00.000Z",
-      "until": "2026-12-12T15:30:00.000Z",
-      "status": "done",
-      "alerted": "2026-12-12T15:07:13.367Z"
-    }
-  ],
+  "shows": [],
   "display": {
     "on": false
   },
