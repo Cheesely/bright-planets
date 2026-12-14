@@ -36,7 +36,7 @@ test('events sit side by side from the pillar outward, moon next to the pillar',
 test('colours are unchanged', () => {
   assert.deepEqual(Object.fromEntries(ORDER.map((k) => [k, EVENTS[k].color])), {
     'full-moon': '#ffffff', venus: '#ff3c9a', jupiter: '#ff8000', mars: '#ff0000',
-    saturn: '#ffdd00', meteors: '#9fe8ff', aurora: '#00ff66', eclipse: '#ff5014',
+    saturn: '#ffdd00', meteors: '#9fe8ff', aurora: '#00ff66', eclipse: '#9b30ff',
   });
 });
 

@@ -23,11 +23,11 @@ A pillar stands between bulb 7 and bulb 17.
 - **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb right of the pillar.
   The events take the 8 spots next to the pillar, side by side, going from the pillar toward the far end: moon 7 white
   (right next to the pillar), Venus 16 pink, Jupiter 8 orange, Mars 15 red, Saturn 9 yellow, meteor shower 14 icy blue,
-  northern lights 10 green, eclipse 13 copper. The two far-end spots (11 and 12) are dark. Event spots with nothing up are dark.
+  northern lights 10 green, eclipse 13 purple. The two far-end spots (11 and 12) are dark. Event spots with nothing up are dark.
 - **Left of the pillar** (17, 6, 18, 5, 19, 4, 20, 3, 21, 2, 22, 1 and 23 to 45): night blue `#030420` whenever Bright Planets
   sets the lights, both during a show and in the clear-night glow.
 - **Clear, nothing up:** on a dark, clear night the whole string glows night blue `#030420`, so a clear sky is never dark.
-- **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "slower chase" scene).
+- **Cloudy, or daylight:** the lights go back to how they were (off if they were off, otherwise the "Christmas Gumdrops" scene).
 
 A light check runs every 30 minutes from 5 PM to 10 AM. One "Patio lights on" notification goes out the first time the
 lights come on each night.

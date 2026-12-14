@@ -33,7 +33,7 @@ export const EVENTS = {
   saturn:      { color: '#ffdd00', bulb: 9 },   // yellow
   meteors:     { color: '#9fe8ff', bulb: 14, scene: 'Meteor' },  // any meteor shower: icy blue
   aurora:      { color: '#00ff66', bulb: 10, scene: 'Aurora' },  // northern lights: green
-  eclipse:     { color: '#ff5014', bulb: 13 },  // lunar or solar eclipse: copper orange
+  eclipse:     { color: '#9b30ff', bulb: 13 },  // lunar or solar eclipse: purple
 };
 
 // Every bulb's colour for a show. `lit` is {bulb: hex} for the events that are up (empty = clear, nothing up).

@@ -1,7 +1,8 @@
 // Patio lights: a Govee H7038 string (45 bulbs). During a sky show each event that is up lights one
 // bulb right of the patio pillar in its own colour, and the bulbs left of the pillar glow night blue; on a
 // clear night with nothing up the whole string glows night blue (src/colors.mjs).
-// Afterwards it goes back to how it was: off if it was off, otherwise her "slower chase" scene.
+// Afterwards it goes back to how it was: off if it was off, otherwise her "Christmas Gumdrops" scene
+// (LIGHTS_AFTER_SCENE overrides it; scene names match ignoring case, spaces and punctuation).
 // Uses the Govee cloud API's per-bulb colour setting (segmentedColorRgb).
 //
 // Key: GOVEE_API_KEY (a GitHub Actions secret, never in git). No key = lights skipped, alerts unaffected.
@@ -11,7 +12,7 @@ const API = 'https://openapi.api.govee.com/router/api/v1';
 const SKU = process.env.GOVEE_SKU || 'H7038';
 const DEVICE = process.env.GOVEE_DEVICE || '11:60:D7:32:34:39:4C:47';
 const TIMEOUT_MS = 8000;
-export const AFTER_SCENE = process.env.LIGHTS_AFTER_SCENE || 'slower chase';
+export const AFTER_SCENE = process.env.LIGHTS_AFTER_SCENE || 'Christmas Gumdrops';
 const DIY_TYPES = ['devices.capabilities.diy_color_setting', 'devices.capabilities.dynamic_scene'];
 let diyType = DIY_TYPES[0];
 
