@@ -40,7 +40,8 @@ DIY scene called "Meteor" or "Aurora" if one exists in the Govee app, and a plai
 
 Stopping a show:
 - **Stop lights** on an alert drops the bulbs of the events it named. On the "Patio lights on" notification it ends
-  the show and the night-blue glow. The tap posts an id to the ntfy topic `<alert topic>-stop` and takes effect at the next light check. No secret
+  the show and the night-blue glow. The tap posts an id to the ntfy topic `<alert topic>-stop`. The Stop lights listener on
+  Chelsey's Mac (below) puts the lights back within a few seconds; the next light check also reads the tap. No secret
   is in the notification: anyone who knows the topic can only stop a show.
 - Changing the lights yourself while a show plays (turning them off, picking a colour or white, changing brightness)
   ends the show and the night-blue glow and leaves your setting alone. Switching straight to another scene may not be noticed.
@@ -52,6 +53,32 @@ Stopping a show:
 
 Needs the repository secret `GOVEE_API_KEY`. Set the variable `LIGHTS` to `off` to stop the shows.
 
+### Stop lights listener (on the Mac)
+The light checks run every 30 minutes, so on their own a tap could wait up to half an hour, and a tap counted only
+when the saved state still had a show on (a light test whose run was cancelled, for one, left its lights on with
+nothing in the state to stop). So a small listener on Chelsey's Mac keeps an ntfy stream open on the stop topic and,
+within a few seconds of a tap, puts the lights back itself (`src/stop-listener.mjs`, same Govee pacing and retries as
+the light checks):
+- off, if a show is on and the lights were off before it; nothing, if they're already off;
+- otherwise the after-show scene ("Christmas Gumdrops"), or off if it can't be found.
+
+It does this whatever `state/sent.json` says, so a tap stops whatever is lit. It only reads the state (from main, with
+the Cheesely gh token) and never writes it; a tap on an alert is echoed as a tap on that night's "Patio lights on" notice,
+so the next light check ends the whole show and glow for the night instead of painting it back. Taps more than 10
+minutes old are ignored (a later alert may have turned the lights back on).
+
+It's the launchd agent `com.chelsey.bright-planets.stop-listener` (`launchd/`), started at login and restarted if it
+stops. **It only works while the Mac is awake**; asleep or off, a tap waits for the next light check as before.
+Log: `~/Library/Logs/bright-planets/stop-listener.log`. Settings go in `~/.config/bright-planets/listener.env`
+(never in git): `NTFY_TOPIC=` and `GOVEE_API_KEY=`, the same values as the GitHub secrets. Until both are filled in it
+logs "waiting" and checks again every 5 minutes. Install or reload:
+
+```
+cp launchd/com.chelsey.bright-planets.stop-listener.plist ~/Library/LaunchAgents/
+launchctl bootout gui/$(id -u)/com.chelsey.bright-planets.stop-listener 2>/dev/null
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.chelsey.bright-planets.stop-listener.plist
+```
+
 ### Light test
 Actions > Sky check > Run workflow, Command `light-test`. Tick the events to show (none ticked = tonight's events),
 and optionally try other colours in the colours box, like `venus=#00ff00, mars=#ff2000, sky=#030420`.
@@ -59,7 +86,7 @@ A TEST notification with Stop lights arrives; a tap puts the lights back within 
 after 10 minutes.
 
 ### Tests
-`npm test` checks the bulb layout with the Govee calls faked (nothing reaches the real lights).
+`npm test` checks the bulb layout and the Stop lights listener with the Govee calls faked (nothing reaches the real lights).
 
 ## Settings
 Repository secrets (never in a file, and masked in run logs):

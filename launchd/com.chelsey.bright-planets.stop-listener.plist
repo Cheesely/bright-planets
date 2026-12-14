@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.chelsey.bright-planets.stop-listener</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>/Users/chelseyfoster/projects/bright-planets/launchd/stop-listener.sh</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/chelseyfoster/Library/Logs/bright-planets/stop-listener.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/chelseyfoster/Library/Logs/bright-planets/stop-listener.log</string>
+</dict>
+</plist>
