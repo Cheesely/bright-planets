@@ -11,6 +11,7 @@ globalThis.fetch = async (url, opts) => {
   return { ok: true, json: async () => ({ code: 200, payload: {} }) };
 };
 const lights = await import('../src/lights.mjs');
+lights._setTiming({ sleep: async () => {} }); // no real pauses between the fake calls
 
 // Along the patio from the far end (bulb 12 is the turnaround); the pillar is between 7 and 17.
 const PATIO_ORDER = [12, 11, 13, 10, 14, 9, 15, 8, 16, 7, 17, 6, 18, 5, 19, 4, 20, 3, 21, 2, 22, 1,
