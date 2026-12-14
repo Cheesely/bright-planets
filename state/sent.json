@@ -5,26 +5,6 @@
   },
   "shows": [
     {
-      "id": "2026-12-11|night|jupiter",
-      "group": "2026-12-11|night",
-      "event": "Jupiter",
-      "look": "jupiter",
-      "start": "2026-12-12T07:00:00.000Z",
-      "best": "2026-12-12T10:00:00.000Z",
-      "until": "2026-12-12T11:00:00.000Z",
-      "status": "stopped"
-    },
-    {
-      "id": "2026-12-11|night|mars",
-      "group": "2026-12-11|night",
-      "event": "Mars",
-      "look": "mars",
-      "start": "2026-12-12T08:00:00.000Z",
-      "best": "2026-12-12T10:00:00.000Z",
-      "until": "2026-12-12T11:00:00.000Z",
-      "status": "stopped"
-    },
-    {
       "id": "2026-12-11|morning|jupiter",
       "group": "2026-12-11|morning",
       "event": "Jupiter",
