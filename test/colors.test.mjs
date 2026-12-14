@@ -25,9 +25,10 @@ test('patio order and the pillar split', () => {
   assert.equal(new Set(PATIO).size, 45);
 });
 
-test('events sit side by side two spots in from the far end, in order', () => {
-  assert.deepEqual(ORDER.map((k) => EVENTS[k].bulb), [13, 10, 14, 9, 15, 8, 16, 7]);
-  assert.deepEqual(ORDER.map((k) => EVENTS[k].bulb), PATIO_ORDER.slice(2, 10));
+test('events sit side by side from the pillar outward, moon next to the pillar', () => {
+  assert.deepEqual(ORDER.map((k) => EVENTS[k].bulb), [7, 16, 8, 15, 9, 14, 10, 13]);
+  assert.deepEqual(ORDER.map((k) => EVENTS[k].bulb), [...RIGHT].reverse().slice(0, 8));
+  assert.equal(EVENTS['full-moon'].bulb, PATIO_ORDER[PATIO_ORDER.indexOf(17) - 1]); // moon's neighbour is the pillar
   assert.deepEqual(Object.keys(EVENTS).sort(), [...ORDER].sort());
 });
 
@@ -50,8 +51,8 @@ test('during a show: events lit, 12 and 11 dark, left of the pillar night blue',
 
 test('one event up: other right-side spots dark, left side night blue', () => {
   const one = layout({ [EVENTS.venus.bulb]: EVENTS.venus.color });
-  assert.equal(one[10], '#ff3c9a');
-  for (const b of RIGHT) if (b !== 10) assert.equal(one[b], DARK, `bulb ${b}`);
+  assert.equal(one[16], '#ff3c9a');
+  for (const b of RIGHT) if (b !== 16) assert.equal(one[b], DARK, `bulb ${b}`);
   for (const b of LEFT) assert.equal(one[b], SKY, `bulb ${b}`);
 });
 
@@ -64,9 +65,9 @@ test('painting a show sends the right segments to the (fake) Govee API', async (
   calls.length = 0;
   await lights.paintMap(layout({ [EVENTS.mars.bulb]: EVENTS.mars.color, [EVENTS.aurora.bulb]: EVENTS.aurora.color }));
   const seg = Object.fromEntries(calls.map((c) => [c.body.payload.capability.value.rgb, c.body.payload.capability.value.segment]));
-  assert.deepEqual(seg[0xff0000], [8]);   // bulb 9
-  assert.deepEqual(seg[0x00ff66], [15]);  // bulb 16
-  assert.deepEqual([...seg[0]].sort((a, b) => a - b), [12, 11, 13, 10, 14, 15, 8, 7].map((b) => b - 1).sort((a, b) => a - b)); // dark: the rest of the right side
+  assert.deepEqual(seg[0xff0000], [14]);  // bulb 15
+  assert.deepEqual(seg[0x00ff66], [9]);   // bulb 10
+  assert.deepEqual([...seg[0]].sort((a, b) => a - b), [12, 11, 13, 14, 9, 8, 16, 7].map((b) => b - 1).sort((a, b) => a - b)); // dark: the rest of the right side
   assert.equal(seg[0x030420].length, 35);
   assert.ok(calls.every((c) => c.url.startsWith('https://openapi.api.govee.com')));
 });

@@ -4,8 +4,9 @@
 // so along the patio from the far end the bulbs run 12, 11, 13, 10, 14, 9, 15, 8, 16, 7, 17, 6, ... 22, 1, then
 // 23 to 45 (PATIO). A pillar stands between bulb 7 and bulb 17: the first 10 spots (12 to 7) are right of it,
 // everything after is left of it.
-// Right of the pillar: the two far-end spots (12, 11) stay dark during a show, and the events take the next 8
-// spots side by side (13, 10, 14, 9, 15, 8, 16, 7). Event spots with nothing up are dark during a show.
+// Right of the pillar: the events take the 8 spots next to the pillar, side by side, starting at the pillar
+// (7, 16, 8, 15, 9, 14, 10, 13: the moon sits right next to it), and the two far-end spots (11, 12) stay dark
+// during a show. Event spots with nothing up are dark during a show.
 // Left of the pillar: night blue (SKY) whenever Bright Planets sets the lights, during a show and in the glow.
 // On a clear night with nothing up, every bulb glows SKY, so a clear sky is never dark.
 // Cloudy means the lights go back to how they were.
@@ -25,14 +26,14 @@ export const PATIO = [12, 11, 13, 10, 14, 9, 15, 8, 16, 7, 17, 6, 18, 5, 19, 4, 
 export const RIGHT_OF_PILLAR = PATIO.slice(0, PATIO.indexOf(7) + 1); // 12, 11, 13, 10, 14, 9, 15, 8, 16, 7
 
 export const EVENTS = {
-  'full-moon': { color: '#ffffff', bulb: 13 },   // moon: white
-  venus:       { color: '#ff3c9a', bulb: 10 },   // pink
-  jupiter:     { color: '#ff8000', bulb: 14 },   // orange
-  mars:        { color: '#ff0000', bulb: 9 },   // red
-  saturn:      { color: '#ffdd00', bulb: 15 },   // yellow
-  meteors:     { color: '#9fe8ff', bulb: 8,  scene: 'Meteor' },  // any meteor shower: icy blue
-  aurora:      { color: '#00ff66', bulb: 16, scene: 'Aurora' },  // northern lights: green
-  eclipse:     { color: '#ff5014', bulb: 7 },  // lunar or solar eclipse: copper orange
+  'full-moon': { color: '#ffffff', bulb: 7 },   // moon: white, right next to the pillar
+  venus:       { color: '#ff3c9a', bulb: 16 },  // pink
+  jupiter:     { color: '#ff8000', bulb: 8 },   // orange
+  mars:        { color: '#ff0000', bulb: 15 },  // red
+  saturn:      { color: '#ffdd00', bulb: 9 },   // yellow
+  meteors:     { color: '#9fe8ff', bulb: 14, scene: 'Meteor' },  // any meteor shower: icy blue
+  aurora:      { color: '#00ff66', bulb: 10, scene: 'Aurora' },  // northern lights: green
+  eclipse:     { color: '#ff5014', bulb: 13 },  // lunar or solar eclipse: copper orange
 };
 
 // Every bulb's colour for a show. `lit` is {bulb: hex} for the events that are up (empty = clear, nothing up).

@@ -21,9 +21,9 @@ The patio string is a Govee H7038 with 45 bulbs, folded back on itself at bulb 1
 the bulbs run 12, 11, 13, 10, 14, 9, 15, 8, 16, 7, 17, 6, 18, 5, 19, 4, 20, 3, 21, 2, 22, 1, then 23 to 45.
 A pillar stands between bulb 7 and bulb 17.
 - **Something up:** each alert lights the bulbs of the events it names, and each one that is up lights one bulb right of the pillar.
-  The two far-end spots (12 and 11) are dark, and the events take the next 8 spots, side by side: moon 13 white, Venus 10 pink,
-  Jupiter 14 orange, Mars 9 red, Saturn 15 yellow, meteor shower 8 icy blue, northern lights 16 green, eclipse 7 copper.
-  Event spots with nothing up are dark.
+  The events take the 8 spots next to the pillar, side by side, going from the pillar toward the far end: moon 7 white
+  (right next to the pillar), Venus 16 pink, Jupiter 8 orange, Mars 15 red, Saturn 9 yellow, meteor shower 14 icy blue,
+  northern lights 10 green, eclipse 13 copper. The two far-end spots (11 and 12) are dark. Event spots with nothing up are dark.
 - **Left of the pillar** (17, 6, 18, 5, 19, 4, 20, 3, 21, 2, 22, 1 and 23 to 45): night blue `#030420` whenever Bright Planets
   sets the lights, both during a show and in the clear-night glow.
 - **Clear, nothing up:** on a dark, clear night the whole string glows night blue `#030420`, so a clear sky is never dark.
