@@ -1,11 +1,7 @@
-// Patio lights: a Govee H7038 string (45 bulbs). During a sky show each event that is up lights one
-// bulb right of the patio pillar in its own colour, and the bulbs left of the pillar glow night blue; on a
-// clear night with nothing up the whole string glows night blue (src/colors.mjs).
-// Afterwards it goes back to how it was: off if it was off, otherwise her "Christmas Gumdrops" scene
-// (LIGHTS_AFTER_SCENE overrides it; scene names match ignoring case, spaces and punctuation). That name is
-// looked up among her DIY scenes, then her snapshots, then Govee's built-in scenes; if none has it, the
-// lights are turned off rather than left on the show.
-// Uses the Govee cloud API's per-bulb colour setting (segmentedColorRgb).
+// Patio lights: a Govee H7038 string (45 bulbs), driven through the Govee cloud API: per-bulb colours
+// (segmentedColorRgb) for a sky show, or the "Christmas Gumdrops" scene (LIGHTS_AFTER_SCENE overrides it;
+// names match ignoring case, spaces and punctuation; looked up among her DIY scenes, then snapshots, then
+// Govee's built-in scenes).
 //
 // Key: GOVEE_API_KEY (a GitHub Actions secret, never in git). No key = lights skipped, alerts unaffected.
 import crypto from 'node:crypto';
@@ -121,22 +117,6 @@ export async function poweredOn() {
   return p && p.state ? p.state.value === 1 : null;
 }
 
-// What Govee reports about the lights right now, for noticing that someone changed them by hand.
-// Govee doesn't say which scene is playing, so this is power, brightness and colour: turning them
-// off, or picking a colour or white, shows up; switching straight to another scene may not.
-const WATCHED = ['powerSwitch', 'brightness', 'colorRgb', 'colorTemperatureK', 'lightScene', 'diyScene'];
-export async function snapshot() {
-  const { capabilities = [] } = await govee('/device/state', {});
-  const out = {};
-  for (const c of capabilities) if (WATCHED.includes(c.instance)) out[c.instance] = c.state ? c.state.value ?? null : null;
-  return out;
-}
-export function changedByHand(before, now) {
-  if (!before) return false;
-  if (now.powerSwitch === 0) return true;
-  return WATCHED.some((k) => k in before && k in now && JSON.stringify(before[k]) !== JSON.stringify(now[k]));
-}
-
 // Where a scene can come from, in the order they're searched: her DIY scenes, her snapshots (saved in the
 // Govee app, listed in the device's capabilities) and Govee's built-in scenes for this light.
 export const SCENE_KINDS = ['diy', 'snapshot', 'builtin'];
@@ -215,14 +195,13 @@ export async function playScene(scene) {
   }
 }
 
-// After a show: off if they were off before; otherwise the after scene (AFTER_SCENE). If no DIY scene,
-// snapshot or built-in scene has that name, it says so with every name it found and turns the lights off:
-// the show must not stay up, and Govee can't say what was playing before it, so off is the one safe guess.
-export async function restoreAfterShow(wasOn) {
-  if (wasOn === false) { await power(false); return { did: 'off' }; }
+// Back to normal: the after scene (AFTER_SCENE, "Christmas Gumdrops"). If no DIY scene, snapshot or
+// built-in scene has that name, it says so with every name it found and turns the lights off, so a show
+// never stays on by mistake.
+export async function gumdrops() {
   const sc = await findScene(AFTER_SCENE);
   if (sc.id) { await playScene(sc); return { did: 'scene', scene: sc }; }
-  console.warn(`WARNING: no scene called "${AFTER_SCENE}" (looked in ${describeNames(sc.names) || 'nothing readable'}), so the lights are turned off instead of staying on the show. Save it in the Govee app (a snapshot works) or set LIGHTS_AFTER_SCENE to one of these names.`);
+  console.warn(`WARNING: no scene called "${AFTER_SCENE}" (looked in ${describeNames(sc.names) || 'nothing readable'}), so the lights are turned off instead. Save it in the Govee app (a snapshot works) or set LIGHTS_AFTER_SCENE to one of these names.`)
   await power(false);
   return { did: 'off-no-scene', names: sc.names };
 }

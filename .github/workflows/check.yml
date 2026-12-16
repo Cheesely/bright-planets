@@ -4,16 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: 'check, dry-run, test-alerts, one, say, lights, light-test, govee-check or stop-selftest'
+        description: 'check (same as lights), dry-run, light-test, govee-check or say'
         required: true
         default: light-test
         type: choice
-        options: [check, dry-run, test-alerts, one, say, lights, light-test, govee-check, stop-selftest]
+        options: [check, lights, dry-run, light-test, govee-check, say]
       event:
-        description: 'For "one": venus, jupiter, mars, saturn, full-moon, geminids, aurora... For "say": the message text'
+        description: 'For "say": the message text'
         required: false
         default: venus
-      # light-test control panel: tick what to show (none ticked = tonight's events)
+      # light-test control panel: tick what to show (none ticked = what's up now)
       venus: { description: 'light-test: Venus', type: boolean, default: false }
       mars: { description: 'light-test: Mars', type: boolean, default: false }
       jupiter: { description: 'light-test: Jupiter', type: boolean, default: false }
@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main # the newest state, so a check queued behind a light test sees what the test lit
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,10 +51,10 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           ALERT_MODE: ${{ vars.ALERT_MODE || 'live' }}
           CLOUD_MAX: ${{ vars.CLOUD_MAX || '50' }}
-          KP_MIN: ${{ vars.KP_MIN || '6' }}
           EVENT: ${{ inputs.event }}
           GOVEE_API_KEY: ${{ secrets.GOVEE_API_KEY }}
-          CMD: ${{ github.event_name == 'schedule' && (github.event.schedule == '17,47 0-16 * * *' && 'lights' || 'check') || inputs.command }}
+          LIGHTS: ${{ vars.LIGHTS || 'on' }}
+          CMD: ${{ inputs.command || 'check' }}
           SAY_TEXT: ${{ inputs.event }}
           LT_VENUS: ${{ inputs.venus }}
           LT_MARS: ${{ inputs.mars }}
@@ -63,14 +65,13 @@ jobs:
           LT_AURORA: ${{ inputs.aurora }}
           LT_COLORS: ${{ inputs.colors }}
         run: node src/check.mjs "$CMD" "$EVENT"
-      - name: Save which alerts were sent
-        if: github.event_name == 'schedule' || inputs.command == 'check' || inputs.command == 'lights'
+      - name: Save what the lights were set to
         run: |
           if ! git diff --quiet state/sent.json; then
             git config user.name "bright-planets-bot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add state/sent.json
-            git commit -q -m "Record sent alerts and light shows"
+            git commit -q -m "Record the lights and alerts"
             git pull -q --rebase
             git push -q
           fi

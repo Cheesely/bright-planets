@@ -48,7 +48,7 @@ test('the after scene defaults to Christmas Gumdrops', () => {
 test('a built-in scene is found (ignoring case, spaces and punctuation) and played as a lightScene', async () => {
   const gum = { paramId: 4321, id: 8765 };
   const { controls, calls } = setup({ diy: [{ name: 'slower chase', value: 11 }], builtin: [{ name: 'Aurora', value: { paramId: 1, id: 2 } }, { name: 'christmas-gumdrops!', value: gum }] });
-  const r = await lights.restoreAfterShow(true);
+  const r = await lights.gumdrops();
   assert.equal(r.did, 'scene');
   assert.equal(r.scene.kind, 'builtin');
   assert.deepEqual(controls(), [{ type: 'devices.capabilities.dynamic_scene', instance: 'lightScene', value: gum }]);
@@ -57,7 +57,7 @@ test('a built-in scene is found (ignoring case, spaces and punctuation) and play
 
 test('a snapshot is found on this device and played as a snapshot', async () => {
   const { controls } = setup({ snapshots: [{ name: 'Christmas  Gumdrops', value: 555 }] });
-  const r = await lights.restoreAfterShow(true);
+  const r = await lights.gumdrops();
   assert.equal(r.scene.kind, 'snapshot');
   assert.deepEqual(controls(), [{ type: 'devices.capabilities.dynamic_scene', instance: 'snapshot', value: 555 }]);
 });
@@ -91,7 +91,7 @@ test('a DIY id still plays as before', async () => {
 
 test('no match anywhere: warns with every name found and turns the lights off', async () => {
   const { controls } = setup({ diy: [{ name: 'slower chase', value: 11 }], snapshots: [{ name: 'Porch', value: 3 }], builtin: [{ name: 'Aurora', value: { paramId: 1, id: 2 } }] });
-  const { result, warnings } = await quiet(() => lights.restoreAfterShow(true));
+  const { result, warnings } = await quiet(() => lights.gumdrops());
   assert.equal(result.did, 'off-no-scene');
   assert.deepEqual(controls(), [{ type: 'devices.capabilities.on_off', instance: 'powerSwitch', value: 0 }]);
   const w = warnings.join('\n');
@@ -101,7 +101,7 @@ test('no match anywhere: warns with every name found and turns the lights off', 
 
 test('one list failing is skipped; the others are still searched', async () => {
   const { controls } = setup({ diy: 'error', builtin: [{ name: 'Christmas Gumdrops', value: { paramId: 9, id: 9 } }] });
-  const { result, warnings } = await quiet(() => lights.restoreAfterShow(true));
+  const { result, warnings } = await quiet(() => lights.gumdrops());
   assert.equal(result.scene.kind, 'builtin');
   assert.equal(controls().length, 1);
   assert.match(warnings.join('\n'), /couldn't read Govee DIY scenes/);
@@ -109,13 +109,6 @@ test('one list failing is skipped; the others are still searched', async () => {
 
 test('every list failing throws (so the next check tries again) and changes nothing', async () => {
   const { controls } = setup({ diy: 'error', builtin: 'error', snapshots: 'error' });
-  await assert.rejects(quiet(() => lights.restoreAfterShow(true)), /couldn't read any Govee scene list/);
+  await assert.rejects(quiet(() => lights.gumdrops()), /couldn't read any Govee scene list/);
   assert.deepEqual(controls(), []);
-});
-
-test('lights that were off before the show just go off, no lookup', async () => {
-  const { calls, controls } = setup({ builtin: [{ name: 'Christmas Gumdrops', value: { paramId: 1, id: 2 } }] });
-  await lights.restoreAfterShow(false);
-  assert.deepEqual(calls.map((c) => c.path), ['/device/control']);
-  assert.equal(controls()[0].value, 0);
 });
