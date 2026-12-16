@@ -1,6 +1,11 @@
 {
-  "lights": null,
+  "lights": {
+    "mode": "gumdrops",
+    "looks": [],
+    "at": "2026-12-16T18:07:14.229Z"
+  },
   "alerted": {
-    "looks": []
+    "looks": [],
+    "at": "2026-12-16T18:07:14.229Z"
   }
 }
