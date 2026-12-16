@@ -1,6 +1,6 @@
 # Bright Planets
 
-Sends a push notification through [ntfy](https://ntfy.sh) when something worth seeing is in the sky over Victoria, BC, and the forecast cloud cover for that time is under 50%.
+Sends a push notification through [ntfy](https://ntfy.sh) when something worth seeing is in the sky over Victoria, BC, and the cloud cover is under 50%: the sky right now (the Victoria airport's weather observation) for "clear now" and the night-blue patio glow, the hourly forecast for later hours.
 
 ## What it watches
 - Bright planets: Venus, Jupiter, Mars (when brighter than magnitude 1.0) and Saturn (brighter than 1.2), at least 10° up while it's dark.
@@ -11,7 +11,7 @@ Sends a push notification through [ntfy](https://ntfy.sh) when something worth s
 
 ## How it works
 - Runs on GitHub Actions every hour, at about 7 minutes past.
-- Sky positions are computed locally with [astronomy-engine](https://github.com/cosinekitty/astronomy). Cloud cover comes from [Open-Meteo](https://open-meteo.com). Aurora forecast from [NOAA SWPC](https://www.swpc.noaa.gov). All free, no keys.
+- Sky positions are computed locally with [astronomy-engine](https://github.com/cosinekitty/astronomy). Cloud cover right now comes from the latest METAR at Victoria International (CYYJ) via [aviationweather.gov](https://aviationweather.gov/data/api/) (FEW = 19%, SCT = 44%, BKN = 75%, OVC = 100%, cloudiest layer; ignored when over 90 minutes old), falling back to Open-Meteo's current cloud cover, then its hourly forecast. Forecast cloud cover for later hours comes from [Open-Meteo](https://open-meteo.com). Aurora forecast from [NOAA SWPC](https://www.swpc.noaa.gov). All free, no keys.
 - Every hourly check that finds something at least 10 degrees up in a dark, clear sky sends an alert, so on a clear night one comes each hour. There's no limit on repeats for now. Each alert names what's up now and what comes up later in that part of the night (the evening and night, or the morning from 4 AM until it gets light). Light shows and the time of the last alert are kept in `state/sent.json`.
 - Alerts go at ntfy priority 4 (high) so they pop up.
 - Each alert says what to look at, where, the best time, cloud cover then, and how long good viewing lasts.

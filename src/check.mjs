@@ -1,5 +1,6 @@
 // Bright Planets: alerts through ntfy when something worth seeing is in the sky over
-// Victoria AND the forecast cloud cover is under the limit.
+// Victoria AND the cloud cover is under the limit: the sky right now (Victoria airport observation,
+// see fetchCloudNow in src/data.mjs) for "clear now", the hourly forecast for later hours.
 //
 // Usage: node src/check.mjs [check|dry-run|test-alerts|one|say|lights|light-test|govee-check|stop-selftest]
 // Env:   NTFY_TOPIC (required to send), NTFY_SERVER (default https://ntfy.sh),
@@ -11,7 +12,7 @@ import {
   SITE, darkWindow, nightKey, eventsForWindow, solarEclipseSoon, nextOfEachKind,
   hourMarks, compass, heightWords, localTime, localDay, localDate,
 } from './sky.mjs';
-import { fetchCloudCover, fetchKpForecast } from './data.mjs';
+import { fetchCloudCover, fetchCloudNow, withCloudNow, fetchKpForecast } from './data.mjs';
 import * as lights from './lights.mjs';
 import * as COLORS from './colors.mjs';
 
@@ -109,13 +110,21 @@ function saveState(state) {
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2) + '\n');
 }
 
+function logSky(sky) {
+  const at = sky.at ? sky.at.toISOString().slice(11, 16) + 'Z' : '?';
+  console.log(`sky now: cloud ${sky.cloud ?? 'n/a'}% from ${sky.source} (${at})${sky.raw ? `: ${sky.raw}` : ''}${sky.fallback ? ` [fallback: ${sky.fallback}]` : ''}`);
+}
+
 async function gather(now) {
   const win = darkWindow(now);
   const night = nightKey(win);
-  const [cloud, kp] = await Promise.all([
+  const [forecast, kp] = await Promise.all([
     fetchCloudCover(),
     fetchKpForecast().catch((e) => { console.warn(`aurora forecast unavailable: ${e.message}`); return []; }),
   ]);
+  const sky = await fetchCloudNow(now, forecast);
+  logSky(sky);
+  const cloud = withCloudNow(forecast, sky, now);
   const events = eventsForWindow(win).map((e) => ({ ...e, key: `${night}|${e.id}` }));
   const au = aurora(win, kp);
   if (au) events.push({ ...au, key: `${night}|aurora` });
@@ -319,8 +328,10 @@ async function lightsTick({ alerted = false } = {}) {
   const night = nightKey(win);
   let glow = false;
   if (LIGHTS_ON && !up.length && now >= win.start.getTime() && now < win.end.getTime() && state.glowOff !== night) {
-    const cloud = await fetchCloudCover().catch((e) => { console.warn(`cloud forecast unavailable: ${e.message}`); return () => null; });
-    const c = cloud(new Date(now));
+    const forecast = await fetchCloudCover().catch((e) => { console.warn(`cloud forecast unavailable: ${e.message}`); return () => null; });
+    const sky = await fetchCloudNow(new Date(now), forecast);
+    logSky(sky);
+    const c = sky.cloud;
     glow = c !== null && c < CLOUD_MAX;
     console.log(`lights: nothing up, cloud now ${c ?? 'n/a'}%, ${glow ? 'clear, night blue' : 'not clear'}`);
   }
