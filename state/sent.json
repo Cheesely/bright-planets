@@ -2,11 +2,12 @@
   "lights": {
     "mode": "show",
     "looks": [
-      "jupiter",
+      "aurora",
+      "full-moon",
       "mars",
       "venus"
     ],
-    "at": "2026-12-18T04:43:18.502Z",
+    "at": "2026-12-18T04:45:34.837Z",
     "test": true
   },
   "alerted": {
