@@ -1,17 +1,11 @@
 {
   "lights": {
-    "mode": "show",
-    "looks": [
-      "aurora",
-      "full-moon",
-      "mars",
-      "venus"
-    ],
-    "at": "2026-12-18T04:45:34.837Z",
-    "test": true
+    "mode": "gumdrops",
+    "looks": [],
+    "at": "2026-12-18T04:47:13.360Z"
   },
   "alerted": {
     "looks": [],
-    "at": "2026-12-18T04:17:14.350Z"
+    "at": "2026-12-18T04:47:13.360Z"
   }
 }
