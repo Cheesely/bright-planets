@@ -3,15 +3,17 @@
     "mode": "show",
     "looks": [
       "jupiter",
+      "mars",
       "saturn"
     ],
-    "at": "2026-12-22T06:07:37.425Z"
+    "at": "2026-12-22T07:07:14.113Z"
   },
   "alerted": {
     "looks": [
       "jupiter",
+      "mars",
       "saturn"
     ],
-    "at": "2026-12-22T06:47:19.309Z"
+    "at": "2026-12-22T07:07:14.113Z"
   }
 }
