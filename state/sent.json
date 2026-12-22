@@ -2,14 +2,16 @@
   "lights": {
     "mode": "show",
     "looks": [
+      "jupiter",
       "saturn"
     ],
-    "at": "2026-12-22T01:07:27.837Z"
+    "at": "2026-12-22T06:07:37.425Z"
   },
   "alerted": {
     "looks": [
+      "jupiter",
       "saturn"
     ],
-    "at": "2026-12-22T05:47:20.462Z"
+    "at": "2026-12-22T06:07:37.425Z"
   }
 }
