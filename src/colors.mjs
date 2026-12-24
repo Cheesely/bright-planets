@@ -3,21 +3,23 @@
 // Bulbs are numbered 1 to 45 from the start of the string. Since the re-hang on 2026-12-17 the string runs from
 // the plug corner out to bulb 20 at the far end and turns back alongside itself to bulb 30, so along the patio
 // from the far end the bulbs run 19, 20, 18, 21, 17, 22, 16, 23, 15, 24, 14, 25, ... 10, 29, 30, 9, 8, then 7 down
-// to 1 and 31 to 45 at the plug end (PATIO, the same order as PATIO_ORDER in BudgetPlus's lib/taskLights.js).
+// to 1 and 31 to 45 at the plug end. The home light hub keeps that order; PATIO is the last copy it gave us
+// (state/patio-order.json, refreshed before each check by src/patio-order.mjs).
 // The pillar stands after the first 10 spots (19 to 24): those are right of it, everything after is left of it.
 // (Before 2026-12-17: 12, 11, 13, 10, 14, 9, 15, 8, 16, 7 | pillar | 17, 6, 18 ... 22, 1, then 23 to 45.)
 // Right of the pillar: each event that is up lights its own spot; the rest of the right side is dark.
 // Left of the pillar: night blue (SKY) whenever Bright Planets sets the lights.
 // Clear and dark with nothing up: every bulb is SKY.
-// Events are placed by spot along the patio, so a re-hang only needs PATIO changed.
+// Events are placed by spot along the patio, so after a re-hang only the hub's order changes.
 // Colours are hex, like '#ff0000' for red. Edit here, commit, then run light-test to see the result.
+
+import { readOrder } from './patio-order.mjs';
 
 export const SKY = '#030420';   // night blue
 export const DARK = '#000000';  // off: right-of-pillar bulbs with nothing on them while something is up
 
 // Bulb numbers along the patio from the far end.
-export const PATIO = [19, 20, 18, 21, 17, 22, 16, 23, 15, 24, 14, 25, 13, 26, 12, 27, 11, 28, 10, 29, 30, 9, 8,
-  7, 6, 5, 4, 3, 2, 1, ...Array.from({ length: 15 }, (_, i) => 31 + i)];
+export const PATIO = readOrder();
 export const PILLAR_AFTER = 10; // spots right of the pillar, counted from the far end
 export const RIGHT_OF_PILLAR = PATIO.slice(0, PILLAR_AFTER); // 19, 20, 18, 21, 17, 22, 16, 23, 15, 24
 

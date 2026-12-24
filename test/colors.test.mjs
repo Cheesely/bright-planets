@@ -14,7 +14,7 @@ const lights = await import('../src/lights.mjs');
 lights._setTiming({ sleep: async () => {} }); // no real pauses between the fake calls
 
 // Along the patio from the far end, as re-hung on 2026-12-17 (bulb 20 is the turnaround, 19 just past it);
-// the pillar is between 24 and 14. Same order as PATIO_ORDER in BudgetPlus.
+// the pillar is between 24 and 14.
 const PATIO_ORDER = [19, 20, 18, 21, 17, 22, 16, 23, 15, 24, 14, 25, 13, 26, 12, 27, 11, 28, 10, 29, 30, 9, 8,
   7, 6, 5, 4, 3, 2, 1, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45];
 const RIGHT = [19, 20, 18, 21, 17, 22, 16, 23, 15, 24];

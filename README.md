@@ -43,7 +43,7 @@ The checks are started by dispatches at about :07, :17 and :47 past each hour.
 The patio string is a Govee H7038 with 45 bulbs. Since it was re-hung on 2026-12-17 it runs from the plug corner out to
 bulb 20 at the far end and turns back alongside itself to bulb 30, so along the patio from the far end the bulbs run
 19, 20, 18, 21, 17, 22, 16, 23, 15, 24, 14, 25, 13, 26, 12, 27, 11, 28, 10, 29, 30, 9, 8, then 7 to 1 and 31 to 45 at
-the plug end (the same order as `PATIO_ORDER` in BudgetPlus). A pillar stands between bulb 24 and bulb 14, after the
+the plug end. A pillar stands between bulb 24 and bulb 14, after the
 first 10 spots.
 - Right of the pillar, each event that's up lights its spot, going from the pillar toward the far end: moon 24 white,
   Venus 15 pink, Jupiter 23 orange, Mars 16 red, Saturn 22 yellow, meteor shower 17 icy blue, (northern lights 21
@@ -52,7 +52,9 @@ first 10 spots.
 - Christmas Gumdrops is looked for among your DIY scenes, then your snapshots, then Govee's built-in scenes. If none
   has that name, the lights turn off instead and the run log lists every name it found.
 
-Colours, the patio order and each event's spot are in `src/colors.mjs`; after a re-hang only `PATIO` needs changing. Needs the repository secret `GOVEE_API_KEY`. Set the repository
+Colours and each event's spot are in `src/colors.mjs`. The patio order is kept by the home light hub, so after a re-hang
+change it there; each check first copies it to `state/patio-order.json` (and uses the last copy when the hub doesn't
+answer). That needs the repository secrets `LIGHT_HUB_URL` and `LIGHT_HUB_TOKEN`; without them the saved copy is used. Needs the repository secret `GOVEE_API_KEY`. Set the repository
 variable `LIGHTS` to `off` to leave the lights alone (alerts still go out).
 
 ### Light test
