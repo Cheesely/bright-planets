@@ -1,19 +1,11 @@
 {
   "lights": {
-    "mode": "show",
-    "looks": [
-      "jupiter",
-      "mars",
-      "venus"
-    ],
-    "at": "2026-12-25T15:17:12.697Z"
+    "mode": "gumdrops",
+    "looks": [],
+    "at": "2026-12-25T15:47:16.598Z"
   },
   "alerted": {
-    "looks": [
-      "jupiter",
-      "mars",
-      "venus"
-    ],
-    "at": "2026-12-25T15:17:12.697Z"
+    "looks": [],
+    "at": "2026-12-25T15:47:16.598Z"
   }
 }
